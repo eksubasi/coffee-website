@@ -4,8 +4,10 @@ import { Toaster } from '@/components/common/Toaster'
 import { Container } from '@/components/layout/Container'
 import { Footer } from '@/components/layout/Footer'
 import { Navbar } from '@/components/layout/Navbar'
+import { useWishlistSync } from '@/lib/use-wishlist-sync'
 
 export function Layout() {
+  useWishlistSync()
   return (
     <div className="flex min-h-screen flex-col">
       <a

@@ -32,7 +32,7 @@ function normaliseCategory(raw: Raw): Category {
 }
 
 /** Image paths from the API are relative (e.g. "products/db-ken-250.webp"); serve them from the site root. */
-function imageUrl(path: unknown): string | undefined {
+export function imageUrl(path: unknown): string | undefined {
   const value = str(path).trim()
   if (!value) return undefined
   if (/^(https?:)?\/\//.test(value) || value.startsWith('/')) return value

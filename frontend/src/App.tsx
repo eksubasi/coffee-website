@@ -26,6 +26,7 @@ import { ProductPage } from '@/pages/ProductPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { SearchPage } from '@/pages/SearchPage'
 import { StyleGuidePage } from '@/pages/StyleGuidePage'
+import { WishlistPage } from '@/pages/WishlistPage'
 
 /** Manager pages that exist so far; every other section in MANAGE_SECTIONS shows a placeholder. */
 const MANAGE_PAGES: Partial<Record<string, ReactElement>> = {
@@ -62,6 +63,7 @@ const router = createBrowserRouter([
               { path: 'checkout', element: <CheckoutPage /> },
               { path: 'checkout/success/:id', element: <OrderConfirmationPage /> },
               { path: 'orders', element: <OrdersPage /> },
+              { path: 'wishlist', element: <WishlistPage /> },
               { path: 'orders/:id', element: <OrderDetailPage /> },
             ],
           },

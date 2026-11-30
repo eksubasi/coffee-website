@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/context/auth-context'
+import { addressProblem } from '@/lib/address'
 import { ApiError } from '@/lib/api'
 
 type Errors = Partial<Record<'fullName' | 'email' | 'taxId' | 'homeAddress' | 'password', string>>
@@ -38,7 +39,8 @@ export function RegisterPage() {
     if (!form.fullName.trim()) next.fullName = 'Enter your name.'
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) next.email = 'Enter a valid email address.'
     if (!/^\d{10,11}$/.test(form.taxId.trim())) next.taxId = 'Tax ID must be 10 or 11 digits.'
-    if (!form.homeAddress.trim()) next.homeAddress = 'Enter your address.'
+    const addressError = addressProblem(form.homeAddress)
+    if (addressError) next.homeAddress = addressError
     if (form.password.length < 8) next.password = 'Password must be at least 8 characters.'
     return next
   }

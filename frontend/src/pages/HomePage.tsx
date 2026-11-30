@@ -57,7 +57,7 @@ export function HomePage() {
                     <h3 className="font-semibold group-hover:text-primary">{category.name}</h3>
                     <p className="mt-1 text-sm text-muted-foreground">{category.description}</p>
                   </div>
-                  <span className="flex items-center gap-1 text-sm font-medium text-accent">
+                  <span className="flex items-center gap-1 text-sm font-medium text-accent-strong">
                     Browse <ArrowRight className="size-4" aria-hidden="true" />
                   </span>
                 </Link>
