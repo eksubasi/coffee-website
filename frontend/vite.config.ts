@@ -24,6 +24,12 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_DEV_PROXY_TARGET || 'http://localhost:8000',
           changeOrigin: true,
         },
+        // Support chat WebSocket (KAN-116): /ws/support/<id>/?ticket=...
+        '/ws': {
+          target: env.VITE_DEV_PROXY_TARGET || 'http://localhost:8000',
+          ws: true,
+          changeOrigin: true,
+        },
       },
     },
   }

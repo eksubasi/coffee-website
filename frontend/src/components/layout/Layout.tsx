@@ -1,5 +1,6 @@
 import { Outlet, ScrollRestoration } from 'react-router-dom'
 
+import { ChatWidget } from '@/components/chat/ChatWidget'
 import { Toaster } from '@/components/common/Toaster'
 import { Container } from '@/components/layout/Container'
 import { Footer } from '@/components/layout/Footer'
@@ -21,6 +22,7 @@ export function Layout() {
         </Container>
       </main>
       <Footer />
+      <ChatWidget />
       <Toaster />
       <ScrollRestoration />
     </div>

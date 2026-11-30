@@ -224,6 +224,10 @@ CHANNEL_LAYERS = {
     },
 }
 
+# Origins (scheme + host) that may send unsafe requests with the CSRF cookie. The guest chat
+# (POST /api/support/conversations) is the one place that needs it: the frontend lives on another origin.
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+
 CHAT_ALLOWED_ORIGINS = env.list(
     "CHAT_ALLOWED_ORIGINS",
     default=[],
