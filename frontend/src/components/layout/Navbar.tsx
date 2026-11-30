@@ -1,4 +1,4 @@
-import { Coffee, LayoutDashboard, ShoppingCart } from 'lucide-react'
+import { Coffee, Heart, LayoutDashboard, ShoppingCart } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 
 import { Container } from '@/components/layout/Container'
@@ -7,9 +7,11 @@ import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/auth-context'
 import { isStaff } from '@/lib/manage-nav'
 import { selectItemCount, useCart } from '@/store/cart'
+import { useWishlist } from '@/store/wishlist'
 
 export function Navbar() {
   const count = useCart(selectItemCount)
+  const wishlistCount = useWishlist((s) => s.ids.length)
   const { status, user, logout } = useAuth()
 
   return (
@@ -52,6 +54,18 @@ export function Navbar() {
               </span>
             )}
           </NavLink>
+          {user?.role === 'customer' && (
+            <NavLink
+              to="/wishlist"
+              className={({ isActive }) =>
+                `flex items-center gap-1.5 rounded-md px-2 py-2 hover:bg-muted sm:px-3 ${isActive ? 'text-primary' : 'text-muted-foreground'}`
+              }
+              aria-label={`Wishlist, ${wishlistCount} ${wishlistCount === 1 ? 'product' : 'products'}`}
+            >
+              <Heart className="size-5" aria-hidden="true" />
+              <span className="hidden lg:inline">Wishlist</span>
+            </NavLink>
+          )}
           {user?.role === 'customer' && (
             <NavLink
               to="/orders"
