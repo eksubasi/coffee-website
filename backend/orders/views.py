@@ -6,21 +6,32 @@ from rest_framework.views import APIView
 
 from accounts.permissions import IsCustomer, IsProductManager
 
-from .models import Delivery, Order
+from .models import Delivery, Order, OrderItem, RefundRequest
 from .serializers import (
     CustomerOrderSerializer,
     DeliverySerializer,
     OrderSerializer,
     OrderStatusSerializer,
     CheckoutSerializer,
+    RefundRequestInputSerializer,
+    RefundRequestSerializer,
 )
 from .checkout import CheckoutError, checkout
+from .refunds import RefundError, request_refund
 from .services import (
     StatusChangeError,
     cancel_order,
     change_order_status,
     complete_delivery,
 )
+
+
+def customer_orders():
+    """Orders with everything the customer order serializer shows, in a few
+    queries instead of one per item (KAN-81 adds the refund requests)."""
+    return Order.objects.select_related("invoice").prefetch_related(
+        "items__product", "items__refund_requests"
+    )
 
 
 class DeliveryListView(generics.ListAPIView):
@@ -81,10 +92,7 @@ class CustomerOrderMixin:
     serializer_class = CustomerOrderSerializer
 
     def get_queryset(self):
-        return (
-            Order.objects.filter(user=self.request.user)
-            .select_related("invoice").prefetch_related("items__product")
-        )
+        return customer_orders().filter(user=self.request.user)
 
 
 class CustomerOrderListView(CustomerOrderMixin, generics.ListAPIView):
@@ -112,7 +120,7 @@ class CheckoutView(APIView):
         except CheckoutError as exc:
             code = status.HTTP_409_CONFLICT if exc.problems else status.HTTP_400_BAD_REQUEST
             return Response({"detail": exc.message, "problems": exc.problems}, status=code)
-        order = Order.objects.select_related("invoice").prefetch_related("items__product").get(pk=order.pk)
+        order = customer_orders().get(pk=order.pk)
         return Response(CustomerOrderSerializer(order).data, status=status.HTTP_201_CREATED)
 
 
@@ -129,5 +137,45 @@ class CustomerOrderCancelView(APIView):
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
         except StatusChangeError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        order = Order.objects.select_related("invoice").prefetch_related("items__product").get(pk=pk)
+        order = customer_orders().get(pk=pk)
         return Response(CustomerOrderSerializer(order).data)
+
+
+# --- KAN-81 (Req 16): refund requests -----------------------------------------
+
+
+class CustomerRefundRequestView(APIView):
+    """POST /api/orders/{id}/items/{item_id}/refund  body: {"quantity": 1, "reason": "..."}
+    201 with the refund request; 400 if the order is not delivered, older than
+    30 days or the quantity is too high; 404 if it is not the user's own order."""
+
+    permission_classes = [IsCustomer]
+
+    def post(self, request, pk, item_pk):
+        serializer = RefundRequestInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            refund = request_refund(
+                request.user,
+                pk,
+                item_pk,
+                quantity=serializer.validated_data.get("quantity"),
+                reason=serializer.validated_data.get("reason", ""),
+            )
+        except (Order.DoesNotExist, OrderItem.DoesNotExist):
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+        except RefundError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(RefundRequestSerializer(refund).data, status=status.HTTP_201_CREATED)
+
+
+class CustomerRefundListView(generics.ListAPIView):
+    """GET /api/refunds  (own refund requests, newest first, paginated)"""
+
+    permission_classes = [IsCustomer]
+    serializer_class = RefundRequestSerializer
+
+    def get_queryset(self):
+        return RefundRequest.objects.filter(
+            order_item__order__user=self.request.user
+        ).select_related("order_item__product")

@@ -14,4 +14,11 @@ urlpatterns = [
         name="delivery-complete",
     ),
     path("orders/<int:pk>/status", views.OrderStatusView.as_view(), name="order-status"),
+    # KAN-81 (Req 16): refund requests
+    path(
+        "orders/<int:pk>/items/<int:item_pk>/refund",
+        views.CustomerRefundRequestView.as_view(),
+        name="order-item-refund",
+    ),
+    path("refunds", views.CustomerRefundListView.as_view(), name="refund-list"),
 ]
