@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import manage_refund_views, views
 
 urlpatterns = [
     path("checkout", views.CheckoutView.as_view(), name="checkout"),
@@ -21,4 +21,15 @@ urlpatterns = [
         name="order-item-refund",
     ),
     path("refunds", views.CustomerRefundListView.as_view(), name="refund-list"),
+    # KAN-82 (Req 16): sales manager refund queue
+    path(
+        "manage/refunds",
+        manage_refund_views.ManageRefundListView.as_view(),
+        name="manage-refund-list",
+    ),
+    path(
+        "manage/refunds/<int:pk>",
+        manage_refund_views.ManageRefundDetailView.as_view(),
+        name="manage-refund-detail",
+    ),
 ]

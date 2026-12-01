@@ -16,6 +16,8 @@ ALLOWED_TRANSITIONS = {
     Order.Status.IN_TRANSIT: {Order.Status.DELIVERED},
     Order.Status.DELIVERED: set(),
     Order.Status.CANCELLED: set(),
+    # KAN-82: a fully refunded order is final, like a cancelled one.
+    Order.Status.REFUNDED: set(),
 }
 
 
