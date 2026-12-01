@@ -1,7 +1,11 @@
-from rest_framework import serializers
-from payments.models import PaymentToken
-from .models import Delivery, Order, OrderItem
 from django.urls import reverse
+from rest_framework import serializers
+
+from payments.models import PaymentToken
+
+from .models import Delivery, Order, OrderItem, RefundRequest
+from .refunds import refund_deadline, refundable_quantity
+
 
 class DeliverySerializer(serializers.ModelSerializer):
     order_id = serializers.IntegerField(source="order_item.order_id", read_only=True)
@@ -38,9 +42,22 @@ class OrderSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
         
+class RefundBriefSerializer(serializers.ModelSerializer):
+    """KAN-81: refund requests shown under each item in the order history."""
+
+    class Meta:
+        model = RefundRequest
+        fields = ["id", "status", "quantity", "refund_amount", "created_at"]
+        read_only_fields = fields
+
+
 class CustomerOrderItemSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source="product.name", read_only=True)
     total_price = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    # KAN-81 (Req 16): "Request refund" button is shown only when > 0.
+    refundable_quantity = serializers.SerializerMethodField()
+    refunded_quantity = serializers.IntegerField(read_only=True)
+    refunds = RefundBriefSerializer(source="refund_requests", many=True, read_only=True)
 
     class Meta:
         model = OrderItem
@@ -52,8 +69,14 @@ class CustomerOrderItemSerializer(serializers.ModelSerializer):
             "unit_price",
             "discount_rate",
             "total_price",
+            "refundable_quantity",
+            "refunded_quantity",
+            "refunds",
         ]
         read_only_fields = fields
+
+    def get_refundable_quantity(self, item):
+        return refundable_quantity(item)
 
 
 class CustomerOrderSerializer(serializers.ModelSerializer):
@@ -65,6 +88,11 @@ class CustomerOrderSerializer(serializers.ModelSerializer):
     invoice_id = serializers.SerializerMethodField()
     invoice_pdf_url = serializers.SerializerMethodField()
     invoice = serializers.SerializerMethodField()
+    # KAN-81: last moment a refund can be requested (purchase + 30 days).
+    refund_deadline = serializers.SerializerMethodField()
+
+    def get_refund_deadline(self, obj):
+        return refund_deadline(obj).isoformat()
 
     def get_invoice(self, obj):
         invoice = getattr(obj, "invoice", None)
@@ -96,7 +124,10 @@ class CustomerOrderSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Order
-        fields = ["id", "status", "address", "total_price", "items", "created_at", "updated_at", "invoice_id", "invoice_pdf_url", "invoice",]
+        fields = [
+            "id", "status", "address", "total_price", "items", "created_at", "updated_at",
+            "invoice_id", "invoice_pdf_url", "invoice", "refund_deadline",
+        ]
         read_only_fields = fields
     
         
@@ -121,3 +152,37 @@ class CheckoutSerializer(serializers.Serializer):
             raise serializers.ValidationError({"address": "A delivery address is required."})
         data["address"] = address
         return data
+
+
+# --- KAN-81: refund requests (customer) ---------------------------------------
+
+
+class RefundRequestInputSerializer(serializers.Serializer):
+    """Body of POST /api/orders/{id}/items/{item_id}/refund.
+    {"quantity": 1, "reason": "..."}; both optional. Without quantity,
+    everything still returnable of that item is requested."""
+
+    quantity = serializers.IntegerField(min_value=1, required=False)
+    reason = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+
+
+class RefundRequestSerializer(serializers.ModelSerializer):
+    order_id = serializers.IntegerField(source="order_item.order_id", read_only=True)
+    product = serializers.IntegerField(source="order_item.product_id", read_only=True)
+    product_name = serializers.CharField(source="order_item.product.name", read_only=True)
+    unit_price = serializers.DecimalField(
+        source="order_item.unit_price", max_digits=10, decimal_places=2, read_only=True
+    )
+    discount_rate = serializers.DecimalField(
+        source="order_item.discount_rate", max_digits=5, decimal_places=4, read_only=True
+    )
+
+    class Meta:
+        model = RefundRequest
+        fields = [
+            "id", "order_id", "order_item", "product", "product_name",
+            "quantity", "unit_price", "discount_rate", "refund_amount",
+            "status", "reason", "created_at",
+            "decided_at", "decision_note", "refund_reference", "refunded_to_last4",
+        ]
+        read_only_fields = fields
