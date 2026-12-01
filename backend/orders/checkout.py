@@ -60,8 +60,10 @@ def checkout(user, address, payment_token):
             order=order,
             product=product,
             quantity=item.quantity,
-            # Discounts do not exist yet (sales manager, later sprint): full price.
-            unit_price=product.price,
+            # KAN-76: freeze the price paid now (after any active discount) and
+            # the rate. Refunds (KAN-81) pay back exactly this amount (Req 16).
+            unit_price=product.discounted_price,
+            discount_rate=product.discount_rate,
         )
         Product.objects.filter(pk=product.pk).update(
             quantity_in_stock=F("quantity_in_stock") - item.quantity,

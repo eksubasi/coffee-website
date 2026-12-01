@@ -4,6 +4,7 @@ KAN-24 + KAN-25: public read-only catalog API.
 GET /api/products/              paginated list, optional ?category=<id>
 GET /api/products/?search=      search in name OR description (KAN-25)
 GET /api/products/?ordering=    price | -price | popularity | -popularity (KAN-25)
+                                price sorts by the price paid now, after discounts (KAN-76)
 GET /api/products/<id>/         one product
 GET /api/categories/            all categories
 """
@@ -30,9 +31,15 @@ class StableOrderingFilter(filters.OrderingFilter):
     on page 1 and again on page 2 (or never).
     """
 
+    # KAN-76: "price" in the URL sorts by the discounted price the customer
+    # actually pays (annotated by Product.objects.with_current_discount()).
+    FIELD_MAP = {"price": "current_price", "-price": "-current_price"}
+
     def get_ordering(self, request, queryset, view):
         ordering = super().get_ordering(request, queryset, view)
-        return [*ordering, "id"] if ordering else ordering
+        if not ordering:
+            return ordering
+        return [*(self.FIELD_MAP.get(field, field) for field in ordering), "id"]
 
 
 class ProductViewSet(viewsets.ReadOnlyModelViewSet):
@@ -53,11 +60,13 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         # select_related loads each product's category in the same SQL query
         # (avoids one extra query per product, the "N+1" problem)
-        queryset = Product.objects.select_related("category").annotate(
+        queryset = (
+            Product.objects.select_related("category")
+            # KAN-76: discount rate + discounted price in the same query
+            .with_current_discount()
             # KAN-56 (Req 5): average stars and number of ratings, computed in
             # the same query instead of one extra query per product.
-            average_rating=Avg("ratings__score"),
-            rating_count=Count("ratings"),
+            .annotate(average_rating=Avg("ratings__score"), rating_count=Count("ratings"))
         )
 
         category_id = self.request.query_params.get("category")

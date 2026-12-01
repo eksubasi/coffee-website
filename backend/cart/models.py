@@ -44,4 +44,5 @@ class CartItem(models.Model):
 
     @property
     def total_price(self):
-        return self.product.price * self.quantity
+        # KAN-76: the price the customer would pay now, after any discount.
+        return self.product.discounted_price * self.quantity
