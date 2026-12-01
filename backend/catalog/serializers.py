@@ -1,14 +1,17 @@
 """
 KAN-24: serializers turn Product/Category objects into JSON for the API.
 
-KAN-50 / KAN-59: the Manage* serializers at the bottom are used only by the
+KAN-50 / KAN-59: the Manage* serializers are used only by the
 product-manager API (catalog/manage_views.py).
+KAN-76: the Sales* / Discount serializers at the bottom are used only by the
+sales-manager API (catalog/sales_views.py).
 """
 from decimal import Decimal
 
+from django.utils import timezone
 from rest_framework import serializers
 
-from catalog.models import Category, Product
+from catalog.models import Category, Discount, Product
 
 # Upper limit for stock values. Keeps a typo like 10000000000 from crashing
 # the database (the column is a 32-bit integer) and returns a clear 400 instead.
@@ -37,6 +40,12 @@ class ProductSerializer(serializers.ModelSerializer):
     # average_rating is null when nobody has rated the product yet.
     average_rating = serializers.SerializerMethodField()
     rating_count = serializers.SerializerMethodField()
+    # KAN-76 (Req 11): "price" stays the original price. discounted_price is
+    # what the customer pays now (equal to price when there is no discount).
+    discounted_price = serializers.DecimalField(
+        max_digits=10, decimal_places=2, read_only=True
+    )
+    discount_rate = serializers.DecimalField(max_digits=5, decimal_places=4, read_only=True)
 
     class Meta:
         model = Product
@@ -45,6 +54,7 @@ class ProductSerializer(serializers.ModelSerializer):
         fields = [
             "id", "name", "model", "serial_number", "description",
             "quantity_in_stock", "in_stock", "price",
+            "discounted_price", "discount_rate",
             "warranty_status", "warranty_months",
             "distributor_name", "distributor_contact",
             "category", "image",
@@ -199,3 +209,74 @@ class ManageCategorySerializer(serializers.ModelSerializer):
         if duplicates.exists():
             raise serializers.ValidationError("A category with this name already exists.")
         return name
+
+
+# --- KAN-76: sales manager, prices and discounts ------------------------------
+
+
+class SalesProductSerializer(serializers.ModelSerializer):
+    """One row of the sales manager's price table."""
+
+    category_name = serializers.CharField(source="category.name", read_only=True)
+    discounted_price = serializers.DecimalField(
+        max_digits=10, decimal_places=2, read_only=True
+    )
+    discount_rate = serializers.DecimalField(max_digits=5, decimal_places=4, read_only=True)
+
+    class Meta:
+        model = Product
+        fields = [
+            "id", "name", "model", "category_name", "quantity_in_stock",
+            "price", "discounted_price", "discount_rate",
+        ]
+        read_only_fields = fields
+
+
+class PriceUpdateSerializer(serializers.Serializer):
+    """Body of PATCH /api/manage/products/{id}/price: {"price": "549.00"}"""
+
+    price = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"))
+
+
+class DiscountSerializer(serializers.ModelSerializer):
+    """
+    POST /api/manage/discounts
+    {"product_ids": [3, 5], "rate": "0.20", "starts_at": "...", "ends_at": "..."}
+    rate is a fraction: 0.20 = 20%. starts_at is optional (default: now).
+    """
+
+    product_ids = serializers.PrimaryKeyRelatedField(
+        source="products", queryset=Product.objects.all(), many=True,
+        allow_empty=False, write_only=True,
+    )
+    # Read back with prices, so the UI can show "520.00 -> 416.00" right away.
+    products = SalesProductSerializer(many=True, read_only=True)
+    rate = serializers.DecimalField(
+        max_digits=5, decimal_places=4,
+        min_value=Decimal("0.01"), max_value=Decimal("0.99"),
+    )
+    starts_at = serializers.DateTimeField(required=False)
+    is_active = serializers.BooleanField(read_only=True)
+    created_by = serializers.EmailField(source="created_by.email", read_only=True, default=None)
+
+    class Meta:
+        model = Discount
+        fields = [
+            "id", "product_ids", "products", "rate", "starts_at", "ends_at",
+            "is_active", "created_by", "created_at",
+        ]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_product_ids(self, products):
+        if len({product.pk for product in products}) != len(products):
+            raise serializers.ValidationError("A product is listed more than once.")
+        return products
+
+    def validate(self, attrs):
+        starts_at = attrs.setdefault("starts_at", timezone.now())
+        ends_at = attrs["ends_at"]
+        if ends_at <= starts_at:
+            raise serializers.ValidationError({"ends_at": "Must be after starts_at."})
+        if ends_at <= timezone.now():
+            raise serializers.ValidationError({"ends_at": "Must be in the future."})
+        return attrs
