@@ -24,6 +24,10 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_DEV_PROXY_TARGET || 'http://localhost:8000',
           changeOrigin: true,
         },
+        '/ws': {
+          target: env.VITE_DEV_PROXY_TARGET || 'http://localhost:8000',
+          ws: true,
+        },
       },
     },
   }

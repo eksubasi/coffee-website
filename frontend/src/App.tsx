@@ -26,11 +26,13 @@ import { ProductPage } from '@/pages/ProductPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { SearchPage } from '@/pages/SearchPage'
 import { StyleGuidePage } from '@/pages/StyleGuidePage'
+import { SupportConversationPage, SupportListPage } from '@/pages/manage/SupportPages'
 
 /** Manager pages that exist so far; every other section in MANAGE_SECTIONS shows a placeholder. */
 const MANAGE_PAGES: Partial<Record<string, ReactElement>> = {
   products: <ManageProductsPage />,
   categories: <CategoriesStockPage />,
+  support: <SupportListPage />,
 }
 
 /** Extra pages under a section, with the same role check as the section (e.g. /manage/products/new). */
@@ -38,6 +40,9 @@ const MANAGE_SUBPAGES: Partial<Record<string, { path: string; element: ReactElem
   products: [
     { path: 'new', element: <ProductFormPage /> },
     { path: ':id/edit', element: <ProductFormPage /> },
+  ],
+  support: [
+    { path: ':id', element: <SupportConversationPage /> },
   ],
 }
 

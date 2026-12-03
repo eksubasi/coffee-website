@@ -1,0 +1,61 @@
+import { useState } from 'react'
+
+import { ChatPanel } from '@/components/support/ChatPanel'
+import { Button } from '@/components/ui/button'
+import { useAuth } from '@/context/auth-context'
+import { openConversation } from '@/lib/support-chat'
+
+export function SupportWidget() {
+  const { status, user } = useAuth()
+  if (status === 'loading' || (user && user.role !== 'customer')) return null
+
+  return <CustomerChat key={user ? `customer-${user.id}` : 'guest'} guest={!user} />
+}
+
+function CustomerChat({ guest }: { guest: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [id, setId] = useState<string>()
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  async function startChat() {
+    setLoading(true)
+    setError('')
+    try {
+      const response = await openConversation(guest)
+      setId(response.id)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not start a chat.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <aside aria-label="Customer support" className="fixed right-4 bottom-4 z-50">
+      {open && (
+        <section
+          id="support-chat-panel"
+          className="mb-2 w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-lg border bg-background p-4 shadow-lg"
+        >
+          <h2 className="font-semibold">Customer support</h2>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {id ? (
+            <ChatPanel key={id} id={id} guest={guest} />
+          ) : (
+            <Button type="button" onClick={startChat} disabled={loading}>
+              {loading ? 'Opening…' : 'Start chat'}
+            </Button>
+          )}
+        </section>
+      )}
+      <Button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {open ? 'Close support' : 'Chat with support'}
+      </Button>
+    </aside>
+  )
+}
