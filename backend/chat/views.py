@@ -12,6 +12,10 @@ from django.db.models import Max
 from django.db.models.functions import Coalesce
 
 from accounts.permissions import IsSupportAgent
+from cart.models import Cart
+from cart.serializers import CartSerializer
+from orders.models import Order
+from wishlist.models import WishlistItem
 
 from accounts.models import User
 
@@ -104,3 +108,55 @@ class SupportConversationListView(APIView):
             }
             for conversation in conversations
         ])
+class SupportConversationContextView(APIView):
+    permission_classes = [IsSupportAgent]
+
+    def get(self, request, pk):
+        conversation = get_object_or_404(
+            Conversation.objects.select_related("user"),
+            pk=pk,
+        )
+        headers = {"Cache-Control": "private, no-store"}
+        customer = conversation.user
+
+        if customer is None:
+            return Response(
+                {"customer": None, "cart": None, "orders": [], "wishlist": []},
+                headers=headers,
+            )
+
+        cart = (
+            Cart.objects.prefetch_related("items__product")
+            .filter(user=customer)
+            .first()
+        )
+        orders = (
+            Order.objects.filter(user=customer)
+            .prefetch_related("items")
+            .order_by("-created_at", "-id")[:5]
+        )
+        wishlist = WishlistItem.objects.filter(user=customer).select_related("product")
+
+        return Response(
+            {
+                "customer": {
+                    "name": customer.full_name,
+                    "email": customer.email,
+                },
+                "cart": CartSerializer(cart).data if cart is not None else None,
+                "orders": [
+                    {
+                        "id": order.pk,
+                        "status": order.get_status_display(),
+                        "total": str(order.total_price),
+                        "created_at": order.created_at.isoformat(),
+                    }
+                    for order in orders
+                ],
+                "wishlist": [
+                    {"product_id": item.product_id, "name": item.product.name}
+                    for item in wishlist
+                ],
+            },
+            headers=headers,
+        )

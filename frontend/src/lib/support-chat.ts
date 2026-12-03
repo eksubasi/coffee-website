@@ -53,3 +53,24 @@ export async function connectToConversation(id: string, guest: boolean) {
 export function listSupportConversations(signal: AbortSignal) {
   return api<SupportConversation[]>('/api/manage/support/conversations', { signal })
 }
+
+export interface SupportContext {
+    customer: { name: string; email: string } | null
+    cart: {
+      items: {
+        product: number
+        product_name: string
+        quantity: number
+        total_price: string
+      }[]
+      total_price: string
+    } | null
+    orders: { id: number; status: string; total: string; created_at: string }[]
+    wishlist: { product_id: number; name: string }[]
+  }
+  
+  export function getSupportContext(id: string) {
+    return api<SupportContext>(
+      `/api/support/conversations/${encodeURIComponent(id)}/context`,
+    )
+  }
