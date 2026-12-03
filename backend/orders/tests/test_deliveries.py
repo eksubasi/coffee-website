@@ -239,3 +239,48 @@ def test_complete_endpoint_rejects_get(pm, order):
     delivery = order.items.first().delivery
 
     assert pm.get(reverse("delivery-complete", args=[delivery.id])).status_code == 405
+
+@pytest.mark.parametrize(
+    ("new_status", "expected_text"),
+    [("in-transit", "in transit"), ("delivered", "delivered")],
+)
+def test_status_change_sends_one_email(
+    pm, order, mailoutbox, django_capture_on_commit_callbacks,
+    new_status, expected_text,
+):
+    url = reverse("order-status", args=[order.pk])
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = pm.patch(url, {"status": new_status}, format="json")
+        assert not mailoutbox
+
+    assert response.status_code == 200
+    assert len(mailoutbox) == 1
+    assert mailoutbox[0].to == [order.user.email]
+    assert mailoutbox[0].subject == f"Your order #{order.pk} is now {expected_text}"
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = pm.patch(url, {"status": new_status}, format="json")
+
+    assert response.status_code == 200
+    assert len(mailoutbox) == 1
+
+
+def test_only_final_delivery_sends_delivered_email(
+    pm, order, mailoutbox, django_capture_on_commit_callbacks,
+):
+    first_item, last_item = order.items.order_by("pk")
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = pm.patch(reverse("delivery-complete", args=[first_item.delivery.pk]))
+
+    assert response.status_code == 200
+    assert not mailoutbox
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = pm.patch(reverse("delivery-complete", args=[last_item.delivery.pk]))
+
+    assert response.status_code == 200
+    assert len(mailoutbox) == 1
+    assert mailoutbox[0].to == [order.user.email]
+    assert mailoutbox[0].subject == f"Your order #{order.pk} is now delivered"

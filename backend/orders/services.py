@@ -1,4 +1,5 @@
 """Delivery and order status rules (KAN-45) and customer order cancellation (KAN-65)."""
+from functools import partial
 
 from django.db import transaction
 from django.db.models import F
@@ -6,7 +7,7 @@ from django.db.models.functions import Greatest
 from django.utils import timezone
 
 from catalog.models import Product
-
+from .email import STATUS_TEXT, send_order_status_email
 from .models import Delivery, Order
 
 # Status changes a product manager may make through the API.
@@ -28,7 +29,14 @@ class StatusChangeError(Exception):
 def _lock_order(order_id):
     return Order.objects.select_for_update().get(pk=order_id)
 
+def _schedule_status_email(order):
+    if order.status not in STATUS_TEXT:
+        return
 
+    transaction.on_commit(
+        partial(send_order_status_email, order.pk, order.user.email, order.status),
+        robust=True,
+    )
 @transaction.atomic
 def complete_delivery(delivery_id):
     """Mark a delivery completed; mark the order delivered when all are done.
@@ -53,6 +61,7 @@ def complete_delivery(delivery_id):
     if not has_open and order.status != Order.Status.DELIVERED:
         order.status = Order.Status.DELIVERED
         order.save(update_fields=["status", "updated_at"])
+        _schedule_status_email(order)
     return delivery
 
 
@@ -72,6 +81,7 @@ def change_order_status(order_id, new_status):
         Delivery.objects.filter(order_item__order=order, is_completed=False).update(
             is_completed=True, completed_at=timezone.now()
         )
+    _schedule_status_email(order)
     return order
 
 
