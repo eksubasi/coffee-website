@@ -11,6 +11,10 @@ import { getOrders, type Order } from '@/lib/orders'
 import { useAsync } from '@/lib/use-async'
 import { formatPrice } from '@/lib/utils'
 
+function itemCount(order: Order) {
+  return order.items.reduce((n, i) => n + i.quantity, 0)
+}
+
 export function OrdersPage() {
   // Always fetched fresh when the page opens, so a status change by the product manager shows up on refresh.
   const first = useAsync(() => getOrders(1), [])
@@ -61,7 +65,7 @@ export function OrdersPage() {
                     <p className="font-medium">Order #{order.id}</p>
                     <p className="text-sm text-muted-foreground">
                       {new Date(order.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} ·{' '}
-                      {order.items.reduce((n, i) => n + i.quantity, 0)} items
+                      {itemCount(order)} {itemCount(order) === 1 ? 'item' : 'items'}
                     </p>
                   </div>
                 </div>

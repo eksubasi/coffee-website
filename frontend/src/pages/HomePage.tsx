@@ -1,8 +1,9 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Heart, PackageCheck, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { ErrorState } from '@/components/ErrorState'
 import { EmptyState } from '@/components/common/EmptyState'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getCategories } from '@/lib/catalog'
 import { useAsync } from '@/lib/use-async'
@@ -19,9 +20,30 @@ export function HomePage() {
         <p className="mt-3 max-w-lg text-primary-foreground/80">
           Freshly roasted beans, brewing gear and gifts. Pick a category to start browsing.
         </p>
+        <Button asChild size="lg" variant="secondary" className="mt-6">
+          <a href="#categories-heading">
+            Start browsing <ArrowRight aria-hidden="true" />
+          </a>
+        </Button>
       </section>
 
-      <section aria-labelledby="categories-heading">
+      <ul className="grid gap-4 sm:grid-cols-3" aria-label="Why Brewnook">
+        {[
+          { icon: Sparkles, title: 'Beans, gear and gifts', text: 'Everything for the cup in one small shop.' },
+          { icon: PackageCheck, title: 'Follow your order', text: 'See every step from processing to delivered.' },
+          { icon: Heart, title: 'Keep a wishlist', text: 'Save what you like and come back to it later.' },
+        ].map(({ icon: Icon, title, text }) => (
+          <li key={title} className="flex gap-3 rounded-xl border bg-card p-4">
+            <Icon className="mt-0.5 size-5 shrink-0 text-accent-strong" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">{title}</p>
+              <p className="text-sm text-muted-foreground">{text}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <section aria-labelledby="categories-heading" className="scroll-mt-20">
         <h2 id="categories-heading" className="mb-4 text-xl font-semibold">
           Shop by category
         </h2>
