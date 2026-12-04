@@ -62,3 +62,20 @@ export async function logout(): Promise<void> {
 export async function fetchMe(): Promise<User> {
   return toUser(await api<ApiUser>('/api/auth/me'))
 }
+
+/** Saves a new home address (KAN-64). Checkout uses it as the default delivery address. */
+export async function updateHomeAddress(homeAddress: string): Promise<User> {
+  return toUser(await api<ApiUser>('/api/auth/me', { method: 'PATCH', json: { home_address: homeAddress } }))
+}
+
+/**
+ * Changes the password (KAN-64). The backend signs out every other device and gives this
+ * browser a fresh session, so the user stays logged in here.
+ */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const data = await api<{ access: string }>('/api/auth/change-password', {
+    method: 'POST',
+    json: { current_password: currentPassword, new_password: newPassword },
+  })
+  setAccessToken(data.access)
+}

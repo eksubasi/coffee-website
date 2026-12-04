@@ -145,6 +145,7 @@ REST_FRAMEWORK = {
         "login_ip": "5/min",
         "login_email": "5/min",
         "register_ip": "3/min",
+        "password_change": "5/min",
     },
     # Number of trusted reverse proxies in front of the app. 0 means the
     # client IP is REMOTE_ADDR and X-Forwarded-For is ignored, so it cannot

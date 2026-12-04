@@ -1,4 +1,4 @@
-import { Coffee, LayoutDashboard, ShoppingCart } from 'lucide-react'
+import { Coffee, LayoutDashboard, ShoppingCart, UserRound } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 
 import { Container } from '@/components/layout/Container'
@@ -74,9 +74,16 @@ export function Navbar() {
           )}
           {status === 'authenticated' && user ? (
             <div className="ml-1 flex items-center gap-2 border-l pl-2 sm:ml-2 sm:pl-3">
-              <span className="hidden max-w-40 truncate text-muted-foreground md:inline" data-testid="user-name">
-                {user.fullName || user.email}
-              </span>
+              <NavLink
+                to="/profile"
+                className="flex items-center gap-1.5 rounded-md px-2 py-2 text-muted-foreground hover:bg-muted"
+                aria-label="Your profile"
+              >
+                <UserRound className="size-4" aria-hidden="true" />
+                <span className="hidden max-w-40 truncate md:inline" data-testid="user-name">
+                  {user.fullName || user.email}
+                </span>
+              </NavLink>
               <Button variant="outline" size="sm" onClick={() => void logout()}>
                 Log out
               </Button>

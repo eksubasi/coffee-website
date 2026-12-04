@@ -9,6 +9,8 @@ export interface AuthState {
   login: (email: string, password: string) => Promise<User>
   register: (input: RegisterInput) => Promise<User>
   logout: () => Promise<void>
+  /** Replaces the logged-in user's details after they change them (e.g. the profile page). */
+  updateUser: (user: User) => void
 }
 
 export const AuthContext = createContext<AuthState | null>(null)

@@ -23,6 +23,7 @@ import { OrderConfirmationPage } from '@/pages/OrderConfirmationPage'
 import { OrderDetailPage } from '@/pages/OrderDetailPage'
 import { OrdersPage } from '@/pages/OrdersPage'
 import { ProductPage } from '@/pages/ProductPage'
+import { ProfilePage } from '@/pages/ProfilePage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { SearchPage } from '@/pages/SearchPage'
 import { StyleGuidePage } from '@/pages/StyleGuidePage'
@@ -70,6 +71,8 @@ const router = createBrowserRouter([
               { path: 'orders/:id', element: <OrderDetailPage /> },
             ],
           },
+          // Any logged-in user, staff included, can see their own profile (KAN-64).
+          { path: 'profile', element: <ProfilePage /> },
         ],
       },
       // Dev-only design system reference (KAN-30); not part of the production build's routes.
