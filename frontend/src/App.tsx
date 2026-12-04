@@ -14,7 +14,10 @@ import { CheckoutPage } from '@/pages/CheckoutPage'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
 import { CategoriesStockPage } from '@/pages/manage/CategoriesStockPage'
+import { CommentsPage } from '@/pages/manage/CommentsPage'
 import { ComingSoonPage } from '@/pages/manage/ComingSoonPage'
+import { DeliveriesPage } from '@/pages/manage/DeliveriesPage'
+import { InvoicesPage } from '@/pages/manage/InvoicesPage'
 import { ManageHomePage } from '@/pages/manage/ManageHomePage'
 import { ManageProductsPage } from '@/pages/manage/ManageProductsPage'
 import { ProductFormPage } from '@/pages/manage/ProductFormPage'
@@ -33,6 +36,9 @@ const MANAGE_PAGES: Partial<Record<string, ReactElement>> = {
   products: <ManageProductsPage />,
   categories: <CategoriesStockPage />,
   support: <SupportListPage />,
+  deliveries: <DeliveriesPage />,
+  comments: <CommentsPage />,
+  invoices: <InvoicesPage />,
 }
 
 /** Extra pages under a section, with the same role check as the section (e.g. /manage/products/new). */

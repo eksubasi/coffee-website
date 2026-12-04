@@ -43,7 +43,7 @@ class DeliveryListView(generics.ListAPIView):
     def get_queryset(self):
         # Cancelled orders are never delivered, so their items are not listed (KAN-65).
         queryset = Delivery.objects.select_related(
-            "customer", "product", "order_item"
+            "customer", "product", "order_item__order__invoice"
         ).exclude(order_item__order__status=Order.Status.CANCELLED)
         flag = self.request.query_params.get("is_completed")
         if flag is not None:
