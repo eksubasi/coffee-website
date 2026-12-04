@@ -11,6 +11,12 @@ class DeliverySerializer(serializers.ModelSerializer):
     order_id = serializers.IntegerField(source="order_item.order_id", read_only=True)
     customer_email = serializers.EmailField(source="customer.email", read_only=True)
     product_name = serializers.CharField(source="product.name", read_only=True)
+    # Order-level info for the product manager's deliveries screen (KAN-60/61): the status
+    # dropdown needs the current status, and each row links to the order's invoice PDF.
+    order_status = serializers.CharField(source="order_item.order.status", read_only=True)
+    ordered_at = serializers.DateTimeField(source="order_item.order.created_at", read_only=True)
+    invoice_id = serializers.SerializerMethodField()
+    invoice_number = serializers.SerializerMethodField()
 
     class Meta:
         model = Delivery
@@ -27,8 +33,25 @@ class DeliverySerializer(serializers.ModelSerializer):
             "delivery_address",
             "is_completed",
             "completed_at",
+            "order_status",
+            "ordered_at",
+            "invoice_id",
+            "invoice_number",
         ]
         read_only_fields = fields
+
+    @staticmethod
+    def _invoice(delivery):
+        # Not every order has an invoice (e.g. orders created in tests or before KAN-43).
+        return getattr(delivery.order_item.order, "invoice", None)
+
+    def get_invoice_id(self, delivery):
+        invoice = self._invoice(delivery)
+        return invoice.pk if invoice else None
+
+    def get_invoice_number(self, delivery):
+        invoice = self._invoice(delivery)
+        return invoice.number if invoice else None
 
 
 class OrderStatusSerializer(serializers.Serializer):

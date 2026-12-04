@@ -5,6 +5,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from accounts.models import User
+from invoices.models import Invoice
 from orders.models import Delivery, Order, OrderItem
 from orders.services import StatusChangeError, change_order_status, complete_delivery
 
@@ -284,3 +285,37 @@ def test_only_final_delivery_sends_delivered_email(
     assert len(mailoutbox) == 1
     assert mailoutbox[0].to == [order.user.email]
     assert mailoutbox[0].subject == f"Your order #{order.pk} is now delivered"
+
+
+def test_delivery_rows_carry_order_status_date_and_invoice(pm, order):
+    """The deliveries screen (KAN-60/61) needs the order's status and its invoice for the PDF link."""
+    row = pm.get(reverse("delivery-list")).json()["results"][0]
+    assert row["order_status"] == Order.Status.PROCESSING
+    assert row["ordered_at"] is not None
+    # This test order was created directly, without checkout, so it has no invoice.
+    assert row["invoice_id"] is None
+    assert row["invoice_number"] is None
+
+    change_order_status(order.id, Order.Status.IN_TRANSIT)
+    invoice = Invoice.objects.create(
+        order=order,
+        customer_name="Test Customer",
+        customer_email=order.user.email,
+        billing_address=order.address,
+        line_items=[],
+        total=Decimal("450.50"),
+    )
+
+    row = pm.get(reverse("delivery-list")).json()["results"][0]
+    assert row["order_status"] == Order.Status.IN_TRANSIT
+    assert row["invoice_id"] == invoice.pk
+    assert row["invoice_number"] == invoice.number
+
+
+def test_refunded_order_status_cannot_change(pm, order):
+    """A refunded order is final: the API answers 409 instead of crashing."""
+    Order.objects.filter(pk=order.pk).update(status=Order.Status.REFUNDED)
+
+    response = pm.patch(reverse("order-status", args=[order.id]), {"status": "delivered"}, format="json")
+
+    assert response.status_code == 409
