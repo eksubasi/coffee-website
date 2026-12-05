@@ -3,7 +3,9 @@
 Custom user model and account-related code.
 
 - `models.py`: `User` (email login, `full_name` as the only name field,
-  `tax_id`, `home_address`, `role`).
+  `tax_id`, `home_address`, `role`). `tax_id` and `home_address` are
+  encrypted at rest (KAN-85) and cannot be used in queryset filters; API
+  responses show `tax_id` masked except its last 2 characters.
 - `managers.py`: `UserManager` with email-based `create_user` / `create_superuser`.
 - `serializers.py`, `views.py`, `urls.py`: auth API under `/api/auth/`.
 - `throttling.py`: rate limits for login (per IP and per email) and register (per IP).

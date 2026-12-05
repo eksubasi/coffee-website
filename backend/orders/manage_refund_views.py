@@ -15,6 +15,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from accounts.permissions import IsSalesManager
+from audit.mixins import AuditMixin
 
 from .models import RefundRequest
 from .refund_approval import RefundDecisionError, approve_refund, reject_refund
@@ -73,8 +74,10 @@ class ManageRefundListView(generics.ListAPIView):
         return queryset
 
 
-class ManageRefundDetailView(generics.RetrieveAPIView):
+class ManageRefundDetailView(AuditMixin, generics.RetrieveAPIView):
     permission_classes = [IsSalesManager]
+    audit_model = RefundRequest  # KAN-85: log manager decisions
+    audit_actions = {"patch": lambda request: f"refund.{request.data['decision']}"}
     serializer_class = ManageRefundSerializer
 
     def get_queryset(self):

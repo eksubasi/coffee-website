@@ -23,6 +23,7 @@ SAMPLE_PROD_ENV = {
     "CSRF_TRUSTED_ORIGINS": "https://app.example.com",
     "CORS_ALLOWED_ORIGINS": "https://app.example.com",
     "DATABASE_URL": "postgres://user:pass@localhost:5432/prod_sample",
+    "FIELD_ENCRYPTION_KEY": "q4zFtCw3ScdyE6P0n6Vw0r5aJ9pjJ3vT0r8eWQK4bPo=",
 }
 
 DUMP_SETTINGS = """
@@ -119,3 +120,12 @@ def test_missing_host_or_origin_setting_fails_at_startup(name):
     result = run_python(["-c", DUMP_SETTINGS], **{name: ""})
     assert result.returncode != 0
     assert f"{name} must be set" in result.stderr
+
+
+def test_missing_or_dev_field_encryption_key_fails_at_startup():
+    from config.settings.dev import DEV_FIELD_ENCRYPTION_KEY
+
+    for value in ("", DEV_FIELD_ENCRYPTION_KEY):
+        result = run_python(["-c", DUMP_SETTINGS], FIELD_ENCRYPTION_KEY=value)
+        assert result.returncode != 0
+        assert "FIELD_ENCRYPTION_KEY must be set" in result.stderr

@@ -25,6 +25,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from accounts.permissions import IsProductManager
+from audit.mixins import AuditMixin
 from catalog.models import Category, Product
 from catalog.serializers import (
     MAX_STOCK,
@@ -34,9 +35,17 @@ from catalog.serializers import (
 )
 
 
-class ManageProductViewSet(viewsets.ModelViewSet):
+class ManageProductViewSet(AuditMixin, viewsets.ModelViewSet):
     serializer_class = ManageProductSerializer
     permission_classes = [IsProductManager]
+    audit_model = Product  # KAN-85: log manager changes
+    audit_actions = {
+        "create": "product.create",
+        "update": "product.update",
+        "partial_update": "product.update",
+        "destroy": "product.delete",
+        "stock": "product.stock",
+    }
     pagination_class = None  # the manager table sorts on the client, so it needs every row
     lookup_value_regex = r"\d+"
 

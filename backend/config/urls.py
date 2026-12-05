@@ -17,6 +17,7 @@ urlpatterns = [
     path("api/", include("invoices.urls")),
     path("api/", include("chat.urls")),
     path("api/", include("wishlist.urls")),
+    path("api/", include("audit.urls")),
 ]
 if settings.DEBUG:
     urlpatterns += [

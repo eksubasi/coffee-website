@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",
     "core",
+    "audit",
     "catalog",
     "accounts",
     "payments",
@@ -205,6 +206,11 @@ EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=15)
 RESEND_API_KEY = env("RESEND_API_KEY", default="")
+
+# Encryption at rest for sensitive model fields (core.fields.EncryptedTextField).
+# One or more comma-separated Fernet keys; the first encrypts, all decrypt.
+# dev.py has a public development default; prod.py requires a real key.
+FIELD_ENCRYPTION_KEY = env("FIELD_ENCRYPTION_KEY", default="")
 
 # Real-time support
 CHANNEL_LAYERS = {

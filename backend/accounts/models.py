@@ -1,6 +1,8 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
+from core.fields import EncryptedTextField
+
 from .managers import UserManager
 
 
@@ -20,8 +22,9 @@ class User(AbstractUser):
     email = models.EmailField("email address", unique=True)
     full_name = models.CharField(max_length=150, blank=True)
     # Left blank for staff roles such as managers and support agents.
-    tax_id = models.CharField(max_length=11, blank=True)
-    home_address = models.TextField(blank=True)
+    # Encrypted at rest (KAN-85); cannot be used in SQL filters.
+    tax_id = EncryptedTextField(max_length=11, blank=True)
+    home_address = EncryptedTextField(blank=True)
     role = models.CharField(
         max_length=20,
         choices=Role.choices,
