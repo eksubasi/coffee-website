@@ -14,22 +14,15 @@ class InvoicePDFView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
-        invoice = get_object_or_404(
-            Invoice.objects.select_related("order"),
-            pk=pk,
-        )
-
-        is_owner = (
-            request.user.role == User.Role.CUSTOMER
-            and invoice.order.user_id == request.user.pk
-        )
-        is_manager = request.user.role in {
-            User.Role.SALES_MANAGER,
-            User.Role.PRODUCT_MANAGER,
-        }
-
-        if not (is_owner or is_manager):
+        invoices = Invoice.objects.select_related("order")
+        role = request.user.role
+        if role == User.Role.CUSTOMER:
+            # Another customer's invoice is a 404, not a 403, so invoice ids
+            # of other users are not confirmed (KAN-73).
+            invoices = invoices.filter(order__user=request.user)
+        elif role not in {User.Role.SALES_MANAGER, User.Role.PRODUCT_MANAGER}:
             raise PermissionDenied("You cannot access this invoice.")
+        invoice = get_object_or_404(invoices, pk=pk)
 
         response = HttpResponse(
             render_invoice_pdf(invoice),

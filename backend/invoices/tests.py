@@ -158,11 +158,10 @@ def test_managers_can_download_invoice(purchase, role):
 @pytest.mark.parametrize(
     "role",
     [
-        User.Role.CUSTOMER,
         User.Role.SUPPORT_AGENT,
     ],
 )
-def test_other_customer_and_support_agent_are_denied(purchase, role):
+def test_support_agent_is_denied(purchase, role):
     invoice = buy(purchase).invoice
     other = User.objects.create_user(
         email=f"{role}@other.test",

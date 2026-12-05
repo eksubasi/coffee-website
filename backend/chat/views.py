@@ -1,5 +1,5 @@
 from django.core import signing
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -70,7 +70,8 @@ class ConversationTicketView(APIView):
         key = guest_key(request.session)
 
         if not can_access(conversation, request.user, key):
-            raise PermissionDenied("You cannot access this conversation.")
+            # 404, not 403: do not confirm that another user's conversation exists (KAN-73).
+            raise Http404
 
         payload = {
             "conversation_id": str(conversation.pk),
