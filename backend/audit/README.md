@@ -9,4 +9,5 @@ Audit log of manager write actions (KAN-85).
 
 Hooked actions: `product.create|update|partial_update|delete|stock`,
 `product.price`, `discount.create|delete`, `order.status`,
-`delivery.complete`, `comment.approve|reject`, `refund.approve|reject`.
+`delivery.complete`, `comment.approve|reject`, `refund.approve|reject`,
+`invoice.export` (KAN-78; `after` holds the date range, count and invoice ids).

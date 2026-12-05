@@ -92,6 +92,7 @@ data, role-wide queue, or the caller's own singleton resolved from
 
 | Method | Path | View | Permission | Object check | Notes |
 | --- | --- | --- | --- | :---: | --- |
+| GET | `/api/manage/invoices`, `/api/manage/invoices/export.pdf` | `ManageInvoiceListView`, `ManageInvoiceExportView` | `IsSalesManager \| IsProductManager` | n.a. | KAN-78, added after this audit. Role-wide; export is audit-logged. |
 | GET | `/api/invoices/{id}/pdf` | `InvoicePDFView` | `IsAuthenticated` + role check | yes | **Fixed (G1).** Customer: own invoices only, foreign → 404. Sales and product manager: all. Support agent: 403. |
 
 ### reviews (ratings, comments)
