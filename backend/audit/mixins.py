@@ -10,7 +10,9 @@ Usage (put the mixin first)::
 ``partial_update``, ``destroy`` or a custom ``@action``) or, for plain views,
 the lower-case HTTP method. A value may be a callable ``f(request) -> str``.
 The target's state is captured after the permission checks and again after a
-2xx response; failed or denied requests are not logged.
+2xx response; failed or denied requests are not logged. Override
+``audit_after()`` to log something other than the target's state, e.g. for
+actions without a single target object.
 """
 
 from .services import record, snapshot
@@ -33,6 +35,9 @@ class AuditMixin:
             return None
         return self.audit_model._default_manager.filter(pk=pk).first()
 
+    def audit_after(self, request, response, target):
+        return snapshot(target)
+
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         self._audit = None
@@ -50,5 +55,6 @@ class AuditMixin:
             action = self.audit_actions[key]
             if callable(action):
                 action = action(request)
-            record(request.user, action, self.audit_model, pk, before, snapshot(self._audit_target(pk)))
+            after = self.audit_after(request, response, self._audit_target(pk))
+            record(request.user, action, self.audit_model, pk, before, after)
         return super().finalize_response(request, response, *args, **kwargs)

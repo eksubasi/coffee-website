@@ -34,6 +34,7 @@ Legend: ✅ allowed · ❌ denied (403) · 🌐 public (no login needed)
 | `DELETE /api/wishlist/{product_id}` (KAN-62) | ❌ 401 | ✅ | ❌ | ❌ | ❌ | `IsCustomer` |
 | `GET`, `POST /api/manage/products`; `GET`, `PUT`, `PATCH`, `DELETE /api/manage/products/{id}` (KAN-50) | ❌ 401 | ❌ | ❌ | ✅ | ❌ | `IsProductManager` |
 | `PATCH /api/manage/products/{id}/stock` (KAN-59) | ❌ 401 | ❌ | ❌ | ✅ | ❌ | `IsProductManager` |
+| `GET /api/manage/invoices`, `GET /api/manage/invoices/export.pdf` (KAN-78) | ❌ 401 | ❌ | ✅ | ✅ | ❌ | `IsSalesManager \| IsProductManager` |
 | `GET /api/manage/audit-log` (KAN-85) | ❌ 401 | ❌ | ✅ | ✅ | ❌ | `IsSalesManager \| IsProductManager` |
 | `GET`, `POST /api/manage/categories`; `GET`, `PUT`, `PATCH`, `DELETE /api/manage/categories/{id}` (KAN-59) | ❌ 401 | ❌ | ❌ | ✅ | ❌ | `IsProductManager` |
 
