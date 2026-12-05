@@ -7,7 +7,7 @@ unsafe, so a misconfigured deploy never serves traffic. See docs/security.md.
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F403
-from .base import BASE_DIR, REST_FRAMEWORK, SECRET_KEY, env
+from .base import BASE_DIR, FIELD_ENCRYPTION_KEY, REST_FRAMEWORK, SECRET_KEY, env
 from .base import MIDDLEWARE as BASE_MIDDLEWARE
 
 MIN_SECRET_KEY_LENGTH = 32
@@ -25,6 +25,12 @@ if len(SECRET_KEY) < MIN_SECRET_KEY_LENGTH:
     raise ImproperlyConfigured(
         f"SECRET_KEY must be at least {MIN_SECRET_KEY_LENGTH} characters in production."
     )
+
+# KAN-85: sensitive user fields are encrypted at rest. The key is required and
+# must not be the public development key from dev.py.
+DEV_FIELD_ENCRYPTION_KEY = "NyBrcEFVrs0Uo-hwLgAEVAFZn2pLCyr1NjgOr49iQVs="
+if not FIELD_ENCRYPTION_KEY.strip() or DEV_FIELD_ENCRYPTION_KEY in FIELD_ENCRYPTION_KEY:
+    raise ImproperlyConfigured("FIELD_ENCRYPTION_KEY must be set to a production Fernet key.")
 
 DEBUG = False
 
@@ -95,3 +101,4 @@ CSRF_COOKIE_SAMESITE = env(
     "CSRF_COOKIE_SAMESITE",
     default="None",
 )
+

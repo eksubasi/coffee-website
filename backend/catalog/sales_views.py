@@ -22,6 +22,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsSalesManager
+from audit.mixins import AuditMixin
 from catalog.models import Discount, Product
 from catalog.serializers import (
     DiscountSerializer,
@@ -44,8 +45,10 @@ class SalesPricingViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         )
 
 
-class PriceUpdateView(APIView):
+class PriceUpdateView(AuditMixin, APIView):
     permission_classes = [IsSalesManager]
+    audit_model = Product  # KAN-85: log manager changes
+    audit_actions = {"patch": "product.price"}
 
     def patch(self, request, pk):
         serializer = PriceUpdateSerializer(data=request.data)
@@ -61,6 +64,7 @@ class PriceUpdateView(APIView):
 
 
 class DiscountViewSet(
+    AuditMixin,
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
     mixins.RetrieveModelMixin,
@@ -69,6 +73,8 @@ class DiscountViewSet(
 ):
     serializer_class = DiscountSerializer
     permission_classes = [IsSalesManager]
+    audit_model = Discount  # KAN-85: log manager changes
+    audit_actions = {"create": "discount.create", "destroy": "discount.delete"}
     pagination_class = None
     lookup_value_regex = r"\d+"
 

@@ -39,6 +39,23 @@ Production security settings and checks. Settings live in
 | `CSRF_TRUSTED_ORIGINS` | `https://app.example.com` | Comma-separated, with scheme. |
 | `CORS_ALLOWED_ORIGINS` | `https://app.example.com` | Comma-separated, with scheme. |
 | `DRF_NUM_PROXIES` | `1` | Optional. |
+| `FIELD_ENCRYPTION_KEY` | Fernet key | Required (KAN-85). Startup fails if missing or equal to the dev key. Losing it makes encrypted data unreadable: keep a backup. |
+
+## Sensitive data at rest and audit log (KAN-85)
+
+- [x] `User.tax_id` and `User.home_address` are encrypted with Fernet
+      (`core.fields.EncryptedTextField`); migration
+      `accounts/0002_encrypt_sensitive_fields` encrypts existing rows (and
+      decrypts them again when reversed).
+- [x] Key rotation: `FIELD_ENCRYPTION_KEY=new,old` (first key encrypts, all decrypt).
+- [x] API output unchanged in shape; `tax_id` is masked except its last 2
+      characters.
+- [x] Manager write actions are logged to `audit.AuditLog`
+      (`GET /api/manage/audit-log`, sales and product managers, read-only).
+      Encrypted fields are never copied into audit entries.
+- [ ] OPEN: `invoices.Invoice.tax_id` and `billing_address` are a plain-text
+      copy made at checkout (invoice snapshot). Encrypting them is a separate
+      decision for the invoices owner.
 
 ## Dependency audit (2026-12-05)
 

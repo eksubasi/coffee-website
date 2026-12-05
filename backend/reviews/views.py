@@ -28,6 +28,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsCustomer, IsProductManager
+from audit.mixins import AuditMixin
 from catalog.models import Product
 
 from .models import Comment, Rating
@@ -153,8 +154,9 @@ class ModerationQueueView(generics.ListAPIView):
         return queryset
 
 
-class _ReviewCommentView(APIView):
+class _ReviewCommentView(AuditMixin, APIView):
     permission_classes = [IsProductManager]
+    audit_model = Comment  # KAN-85: log manager decisions
     new_status = None
 
     def patch(self, request, pk):
@@ -171,7 +173,9 @@ class _ReviewCommentView(APIView):
 
 class ApproveCommentView(_ReviewCommentView):
     new_status = Comment.Status.APPROVED
+    audit_actions = {"patch": "comment.approve"}
 
 
 class RejectCommentView(_ReviewCommentView):
     new_status = Comment.Status.REJECTED
+    audit_actions = {"patch": "comment.reject"}

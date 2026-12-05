@@ -116,6 +116,12 @@ data, role-wide queue, or the caller's own singleton resolved from
 | GET | `/api/support/conversations/{id}/context` | `SupportConversationContextView` | `IsSupportAgent` | n.a. | Read-only customer context (cart, last 5 orders, wishlist). |
 | WS | `/ws/support/{id}/` | `chat.consumers` | signed ticket + `can_access` | yes | Not HTTP; a denied socket is closed with code 4403. Only reachable with a ticket, which now 404s for foreign ids. |
 
+### audit (KAN-85, added after this audit)
+
+| Method | Path | View | Permission | Object check | Notes |
+| --- | --- | --- | --- | :---: | --- |
+| GET | `/api/manage/audit-log` | `AuditLogListView` | `IsSalesManager \| IsProductManager` | n.a. | Read-only, paginated, role-wide. |
+
 ### Other
 
 | Method | Path | Notes |

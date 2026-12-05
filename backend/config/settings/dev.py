@@ -7,6 +7,12 @@ DEBUG = True
 
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
 
+# Public, development-only Fernet key so local runs and tests work without
+# setup. Never use it in production (prod.py refuses it). Generate a real one with:
+#   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+DEV_FIELD_ENCRYPTION_KEY = "NyBrcEFVrs0Uo-hwLgAEVAFZn2pLCyr1NjgOr49iQVs="
+FIELD_ENCRYPTION_KEY = env("FIELD_ENCRYPTION_KEY", default=DEV_FIELD_ENCRYPTION_KEY)
+
 CORS_ALLOWED_ORIGINS = env.list(
     "CORS_ALLOWED_ORIGINS",
     default=["http://localhost:5173", "http://127.0.0.1:5173"],

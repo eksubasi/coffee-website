@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsCustomer, IsProductManager
+from audit.mixins import AuditMixin
 
 from .models import Delivery, Order, OrderItem, RefundRequest
 from .serializers import (
@@ -53,10 +54,12 @@ class DeliveryListView(generics.ListAPIView):
         return queryset
 
 
-class DeliveryCompleteView(APIView):
+class DeliveryCompleteView(AuditMixin, APIView):
     """PATCH /api/deliveries/{id}/complete"""
 
     permission_classes = [IsProductManager]
+    audit_model = Delivery  # KAN-85: log manager changes
+    audit_actions = {"patch": "delivery.complete"}
 
     def patch(self, request, pk):
         get_object_or_404(Delivery, pk=pk)
@@ -68,10 +71,12 @@ class DeliveryCompleteView(APIView):
         return Response(DeliverySerializer(delivery).data)
 
 
-class OrderStatusView(APIView):
+class OrderStatusView(AuditMixin, APIView):
     """PATCH /api/orders/{id}/status  body: {"status": "in-transit" | "delivered"}"""
 
     permission_classes = [IsProductManager]
+    audit_model = Order  # KAN-85: log manager changes
+    audit_actions = {"patch": "order.status"}
 
     def patch(self, request, pk):
         get_object_or_404(Order, pk=pk)
