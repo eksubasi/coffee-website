@@ -9,7 +9,7 @@ from django.test import override_settings
 
 from accounts.models import User
 from catalog.models import Product
-from orders.models import Order
+from orders.models import Order, RefundRequest
 from reviews.models import Rating
 from reviews.services import has_received
 
@@ -85,3 +85,50 @@ def test_refuses_without_yes_when_debug_is_off():
     with pytest.raises(CommandError):
         run_reset()
     assert not User.objects.filter(email="customer@brewnook.dev").exists()
+
+
+
+@override_settings(DEBUG=True)
+def test_reset_works_after_a_refund_was_requested_during_the_demo():
+    run_reset()
+    customer = User.objects.get(email="customer@brewnook.dev")
+    item = Order.objects.get(user=customer).items.get()
+    RefundRequest.objects.create(order_item=item, quantity=1, refund_amount=item.unit_price)
+
+    run_reset()
+
+    assert Order.objects.filter(user=customer).count() == 1
+    assert not RefundRequest.objects.filter(order_item__order__user=customer).exists()
+
+
+@override_settings(DEBUG=True)
+def test_inbox_email_account_is_removed_when_set(monkeypatch):
+    run_reset()
+    inbox = User.objects.create_user(email="brewnookdemo@gmail.com", password="x")
+    monkeypatch.setenv("DEMO_INBOX_EMAIL", "BrewnookDemo@gmail.com")
+
+    run_reset()
+
+    assert not User.objects.filter(pk=inbox.pk).exists()
+    assert User.objects.filter(email="customer@brewnook.dev").exists()
+
+
+@override_settings(DEBUG=True)
+def test_inbox_email_account_is_kept_when_not_set(monkeypatch):
+    monkeypatch.delenv("DEMO_INBOX_EMAIL", raising=False)
+    run_reset()
+    inbox = User.objects.create_user(email="brewnookdemo@gmail.com", password="x")
+
+    run_reset()
+
+    assert User.objects.filter(pk=inbox.pk).exists()
+
+
+@override_settings(DEBUG=True)
+def test_inbox_email_never_deletes_a_staff_account(monkeypatch):
+    run_reset()
+    monkeypatch.setenv("DEMO_INBOX_EMAIL", "sales@brewnook.dev")
+
+    run_reset()
+
+    assert User.objects.filter(email="sales@brewnook.dev").exists()
