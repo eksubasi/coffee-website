@@ -10,7 +10,8 @@ never needs manual database fixes:
    default "brewnook-demo") and clears their orders, carts, ratings,
    comments, wishlists and chats.
 3. Deletes accounts registered during an earlier demo, i.e. every email
-   ending in "@demo.brewnook.dev".
+   ending in "@demo.brewnook.dev", plus the customer account registered with
+   DEMO_INBOX_EMAIL (a real inbox used to show emails live), if that is set.
 4. Creates one delivered order for the demo customer, so rating and
    commenting can be shown live.
 
@@ -31,7 +32,7 @@ from catalog.models import Product
 from chat.models import Conversation, Message
 from invoices.models import Invoice
 from orders.checkout import checkout
-from orders.models import Order
+from orders.models import Order, RefundRequest
 from orders.services import change_order_status
 from payments.cards import card_token
 from payments.models import PaymentToken
@@ -50,6 +51,7 @@ DEMO_CARD = "4111111111111111"
 
 def clear_user_data(users):
     """Remove everything these users created, in an order PROTECT allows."""
+    RefundRequest.objects.filter(order_item__order__user__in=users).delete()
     Invoice.objects.filter(order__user__in=users).delete()
     Order.objects.filter(user__in=users).delete()  # items and deliveries cascade
     Message.objects.filter(sender__in=users).delete()
@@ -86,6 +88,12 @@ class Command(BaseCommand):
             call_command("seed_catalog", stdout=self.stdout)
 
             signups = User.objects.filter(email__iendswith=DEMO_SIGNUP_DOMAIN)
+            inbox = os.environ.get("DEMO_INBOX_EMAIL", "").strip()
+            if inbox:
+                # Only a customer account; never a staff or demo role account.
+                signups = signups | User.objects.filter(
+                    email__iexact=inbox, role=User.Role.CUSTOMER
+                ).exclude(email__in=[email for email, _, _ in demo_users()])
             removed = signups.count()
             clear_user_data(signups)
             signups.delete()
