@@ -9,7 +9,7 @@ python manage.py migrate --noinput
 # Set DEMO_RESET_ON_START=true in Render for one deploy to also reseed the
 # catalog and recreate the delivered demo order, then set it back to false.
 if [ "${DEMO_RESET_ON_START:-false}" = "true" ]; then
-  python manage.py demo_reset --yes
+  EMAIL_BACKEND=django.core.mail.backends.dummy.EmailBackend python manage.py demo_reset --yes
 else
   python manage.py seed_users
 fi
