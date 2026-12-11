@@ -32,11 +32,21 @@ function normaliseCategory(raw: Raw): Category {
 }
 
 /** Image paths from the API are relative (e.g. "products/db-ken-250.webp"); serve them from the site root. */
-function imageUrl(path: unknown): string | undefined {
+export function imageUrl(path: unknown): string | undefined {
   const value = str(path).trim()
   if (!value) return undefined
   if (/^(https?:)?\/\//.test(value) || value.startsWith('/')) return value
   return `/${value}`
+}
+
+/**
+ * The API sends `price` (the normal price), `discounted_price` (what is paid now) and `discount_rate`.
+ * `price` in our Product is what is paid now, so the cart and checkout never have to think about discounts.
+ */
+function pricesOf(raw: Raw): { price: number; originalPrice?: number } {
+  const listed = Number(raw.price ?? 0)
+  const paid = raw.discounted_price === undefined || raw.discounted_price === null ? listed : Number(raw.discounted_price)
+  return paid < listed ? { price: paid, originalPrice: listed } : { price: listed }
 }
 
 export function normaliseProduct(raw: Raw): Product {
@@ -54,7 +64,7 @@ export function normaliseProduct(raw: Raw): Product {
     serialNumber: str(raw.serial_number),
     description: str(raw.description),
     stock: Number(raw.quantity_in_stock ?? 0),
-    price: Number(raw.price ?? 0), // API sends a decimal string such as "590.00"
+    ...pricesOf(raw), // the API sends decimal strings such as "590.00"
     warranty: warrantyMonths > 0 ? `${warrantyStatus} (${warrantyMonths} months)` : warrantyStatus,
     distributor: contact ? `${str(raw.distributor_name)} (${contact})` : str(raw.distributor_name),
     imageUrl: imageUrl(raw.image),

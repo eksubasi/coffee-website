@@ -14,19 +14,36 @@
   }
 }
 
-/* Printing / "Save as PDF" of an invoice: show only the invoice. */
+/* Printing / "Save as PDF" of an invoice: show only the invoice, in plain black on white. */
+@page {
+  margin: 16mm;
+}
 @media print {
+  html,
+  body {
+    background: #fff !important;
+  }
   body * {
     visibility: hidden;
   }
   .invoice,
   .invoice * {
     visibility: visible;
+    color: #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   .invoice {
     position: absolute;
     inset: 0 auto auto 0;
     width: 100%;
     border: 0;
+    box-shadow: none;
+    background: #fff;
+    padding: 0;
+  }
+  .invoice tr,
+  .invoice header {
+    break-inside: avoid;
   }
 }

@@ -14,8 +14,10 @@ export interface Product {
   serialNumber: string
   description: string
   stock: number
-  /** Price in TRY. */
+  /** What the customer pays now, in TRY (already includes a running discount). */
   price: number
+  /** Price before the discount; only set while a discount is running (Req 11). */
+  originalPrice?: number
   /** e.g. "Under warranty (24 months)" or "No warranty". */
   warranty: string
   /** e.g. "Duskberry Roasters (supply@duskberry.example)". */

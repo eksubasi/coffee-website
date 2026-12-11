@@ -10,9 +10,27 @@ export interface OrderItem {
   productName: string
   quantity: number
   unitPrice: number
-  /** 0 to 1 (discounts arrive in a later sprint; 0 for now). */
+  /** 0 to 1 (0.2 = 20% off). `unitPrice` is already the discounted price the customer paid. */
   discountRate: number
   total: number
+  /** How many of this item can still be sent back (0 unless delivered and within 30 days). */
+  refundableQuantity: number
+  refunds: RefundSummary[]
+}
+
+export type RefundStatus = 'requested' | 'approved' | 'rejected'
+
+export const REFUND_LABEL: Record<RefundStatus, string> = {
+  requested: 'Refund requested',
+  approved: 'Refunded',
+  rejected: 'Refund declined',
+}
+
+export interface RefundSummary {
+  id: number
+  status: RefundStatus
+  quantity: number
+  amount: number
 }
 
 export interface InvoiceSnapshot {
@@ -45,6 +63,8 @@ export interface Order {
   invoiceId: number | null
   invoicePdfUrl: string | null
   invoice: InvoiceSnapshot | null
+  /** Last moment a refund can be requested (order date + 30 days), ISO string. */
+  refundDeadline: string | null
 }
 
 interface ApiOrder {
@@ -56,6 +76,7 @@ interface ApiOrder {
   invoice_id?: number | null
   invoice_pdf_url?: string | null
   invoice?: InvoiceSnapshot | null
+  refund_deadline?: string | null
   items: {
     id: number
     product: number
@@ -64,6 +85,8 @@ interface ApiOrder {
     unit_price: string
     discount_rate: string | number | null
     total_price: string
+    refundable_quantity?: number
+    refunds?: { id: number; status: RefundStatus; quantity: number; refund_amount: string }[]
   }[]
 }
 
@@ -77,6 +100,7 @@ function toOrder(o: ApiOrder): Order {
     invoiceId: o.invoice_id ?? null,
     invoicePdfUrl: o.invoice_pdf_url ?? null,
     invoice: o.invoice ?? null,
+    refundDeadline: o.refund_deadline ?? null,
     items: o.items.map((i) => ({
       id: i.id,
       productId: String(i.product),
@@ -85,6 +109,8 @@ function toOrder(o: ApiOrder): Order {
       unitPrice: Number(i.unit_price),
       discountRate: Number(i.discount_rate ?? 0),
       total: Number(i.total_price),
+      refundableQuantity: i.refundable_quantity ?? 0,
+      refunds: (i.refunds ?? []).map((r) => ({ id: r.id, status: r.status, quantity: r.quantity, amount: Number(r.refund_amount) })),
     })),
   }
 }
@@ -107,6 +133,11 @@ export async function getOrder(id: string): Promise<Order> {
 /** Cancels one of the customer's own orders. Only works while it is still processing (KAN-65). */
 export async function cancelOrder(id: number): Promise<Order> {
   return toOrder(await api<ApiOrder>(`/api/orders/${id}/cancel`, { method: 'POST' }))
+}
+
+/** Asks for a refund of `quantity` of one delivered item (KAN-81). The sales manager decides. */
+export async function requestRefund(orderId: number, itemId: number, quantity: number, reason: string): Promise<void> {
+  await api(`/api/orders/${orderId}/items/${itemId}/refund`, { method: 'POST', json: { quantity, reason: reason.trim() } })
 }
 
 export interface StockProblem {

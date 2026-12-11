@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 
 import { ProductImage } from '@/components/ProductImage'
 import { QuantitySelector } from '@/components/QuantitySelector'
+import { PriceTag } from '@/components/common/PriceTag'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/auth-context'
@@ -34,7 +35,7 @@ export function CartPage() {
         if (result.status !== 'fulfilled') return // keep the last known stock if the lookup fails
         const before = snapshot[index]
         if (result.value.stock < before.quantity) adjusted.push(before.name)
-        useCart.getState().syncStock(before.productId, result.value.stock)
+        useCart.getState().syncStock(before.productId, result.value.stock, { price: result.value.price, originalPrice: result.value.originalPrice })
       })
       if (adjusted.length > 0) {
         setNotice(`Stock changed for ${adjusted.join(', ')}. We updated your cart to match what is available.`)
@@ -99,7 +100,10 @@ export function CartPage() {
                   <Link to={`/product/${item.productId}`} className="font-medium hover:text-primary">
                     {item.name}
                   </Link>
-                  <p className="text-sm text-muted-foreground">{formatPrice(item.price)} each</p>
+                  <div className="flex items-baseline gap-1 text-sm text-muted-foreground">
+                    <PriceTag price={item.price} originalPrice={item.originalPrice} size="sm" />
+                    <span>each</span>
+                  </div>
                   {item.quantity >= item.stock && (
                     <p className="text-xs text-muted-foreground">Maximum available ({item.stock}) in your cart</p>
                   )}
