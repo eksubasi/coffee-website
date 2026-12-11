@@ -7,6 +7,7 @@ interface ApiCart {
     product: number
     product_name: string
     unit_price: string
+    original_price?: string
     quantity: number
     stock: number
     image: string | null
@@ -24,6 +25,7 @@ function toItems(cart: ApiCart): CartItem[] {
     productId: String(i.product),
     name: i.product_name,
     price: Number(i.unit_price),
+    originalPrice: i.original_price !== undefined && Number(i.original_price) > Number(i.unit_price) ? Number(i.original_price) : undefined,
     stock: i.stock,
     quantity: i.quantity,
     imageUrl: i.image ? `/${i.image.replace(/^\//, '')}` : undefined,

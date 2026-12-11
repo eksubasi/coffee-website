@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { ProductImage } from '@/components/ProductImage'
 import { ProductReviews, RatingSummary } from '@/components/ProductReviews'
+import { WishlistButton } from '@/components/WishlistButton'
 import { QuantitySelector } from '@/components/QuantitySelector'
 import { PriceTag } from '@/components/common/PriceTag'
 import { StockBadge } from '@/components/common/StockBadge'
@@ -12,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
+import { useAuth } from '@/context/auth-context'
 import { getProduct } from '@/lib/catalog'
 import { useAsync } from '@/lib/use-async'
 import { useRatingSummary } from '@/lib/use-rating-summary'
@@ -54,6 +56,8 @@ function ProductDetail({ product }: { product: Product }) {
   const inCart = useCart((s) => s.items.find((item) => item.productId === product.id)?.quantity ?? 0)
   const add = useCart((s) => s.add)
   const [rating, refreshRating] = useRatingSummary(product)
+  const { user } = useAuth()
+  const staff = user !== null && user.role !== 'customer'
 
   const [requested, setRequested] = useState(1)
   const [justAdded, setJustAdded] = useState(0)
@@ -89,13 +93,15 @@ function ProductDetail({ product }: { product: Product }) {
   }
 
   const addButton = (
-    <Button size="lg" onClick={handleAdd} disabled={outOfStock || maxedOut} data-testid="add-to-cart">
+    <Button size="lg" onClick={handleAdd} disabled={outOfStock || maxedOut || staff} data-testid="add-to-cart">
       <ShoppingCart aria-hidden="true" />
       Add to cart
     </Button>
   )
 
-  const disabledReason = outOfStock
+  const disabledReason = staff
+    ? 'Staff accounts can’t buy. Log in with a customer account to shop.'
+    : outOfStock
     ? 'Out of stock — this item can’t be added to your cart right now.'
     : maxedOut
       ? 'You already have all available stock in your cart.'
@@ -117,7 +123,7 @@ function ProductDetail({ product }: { product: Product }) {
           <div className="space-y-2">
             <h1 className="text-3xl font-bold leading-tight">{product.name}</h1>
             <RatingSummary average={rating.average} count={rating.count} />
-            <PriceTag price={product.price} size="lg" />
+            <PriceTag price={product.price} originalPrice={product.originalPrice} size="lg" />
             <StockBadge stock={product.stock} />
           </div>
 
@@ -137,7 +143,7 @@ function ProductDetail({ product }: { product: Product }) {
           </dl>
 
           <div className="space-y-3">
-            {!outOfStock && !maxedOut && (
+            {!outOfStock && !maxedOut && !staff && (
               <div className="flex items-center gap-3">
                 <span className="text-sm font-medium">Quantity</span>
                 <QuantitySelector value={quantity} max={remaining} onChange={setRequested} />
@@ -145,19 +151,22 @@ function ProductDetail({ product }: { product: Product }) {
               </div>
             )}
 
-            {disabledReason ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  {/* Disabled buttons don't fire pointer/focus events, so the tooltip hangs off a focusable wrapper. */}
-                  <span tabIndex={0} className="inline-block rounded-md" aria-label={disabledReason}>
-                    {addButton}
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>{disabledReason}</TooltipContent>
-              </Tooltip>
-            ) : (
-              addButton
-            )}
+            <div className="flex items-center gap-3">
+              {disabledReason ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    {/* Disabled buttons don't fire pointer/focus events, so the tooltip hangs off a focusable wrapper. */}
+                    <span tabIndex={0} className="inline-block rounded-md" aria-label={disabledReason}>
+                      {addButton}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>{disabledReason}</TooltipContent>
+                </Tooltip>
+              ) : (
+                addButton
+              )}
+              <WishlistButton productId={Number(product.id)} productName={product.name} className="size-10" />
+            </div>
 
             <p className="min-h-6 text-sm" role="status" aria-live="polite">
               {justAdded > 0 && (

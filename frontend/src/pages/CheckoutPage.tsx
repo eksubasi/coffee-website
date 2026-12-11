@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/context/auth-context'
+import { addressProblem } from '@/lib/address'
 import { ApiError } from '@/lib/api'
 import { formatCardNumber, formatExpiry, validateCard, type CardErrors, type CardInput } from '@/lib/card'
 import { loadServerCart } from '@/lib/cart-sync'
@@ -45,7 +46,8 @@ export function CheckoutPage() {
     setFormError(undefined)
     setStockProblems([])
     const found: CardErrors & { address?: string } = validateCard(card)
-    if (!address.trim()) found.address = 'Enter a delivery address.'
+    const addressError = addressProblem(address)
+    if (addressError) found.address = addressError
     setErrors(found)
     if (Object.keys(found).length > 0) return
 

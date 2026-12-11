@@ -48,3 +48,19 @@ src/
 - **Checkout** (`/checkout`): card is validated in the browser, paid via `POST /api/payments/mock`, then `POST /api/checkout`. Card number and CVV are never stored.
 - **Invoice**: the backend has no invoice/PDF endpoint yet, so the invoice is rendered from the order and "Download PDF" opens the print dialog ("Save as PDF"). The invoice number (`BN-<year>-<order id>`) is derived from the order.
 - **Orders** (`/orders`, `/orders/:id`): fetched fresh on open, so status changes made by the product manager show up on refresh.
+
+## End-to-end tests (KAN-115)
+
+Playwright drives the real frontend against a real backend with the demo data (`seed_catalog`, `seed_users`).
+
+```
+cd frontend
+npx playwright install chromium      # once
+npm run e2e                          # backend on :8000 and frontend on :5173 must be running
+```
+
+- `E2E_BASE_URL` / `E2E_API_URL` point the tests at another frontend / backend (for example staging).
+- `E2E_CHROME` uses an installed Chrome instead of Playwright's own browser.
+- Specs: `e2e/customer.spec.ts` (browse, cart, card payment, invoice, order history, cancel, delivered order and review form), `e2e/manager.spec.ts` (role access for product and sales managers) and `e2e/refunds-discounts.spec.ts` (sales manager discount shows in the shop; refund request, approval and result).
+- The tests log in once per role in `e2e/global-setup.ts` because login is throttled to 5 per minute. Wait a minute before running them again, or they will get a 429.
+- They create orders and use stock, so run them against demo data and not against real data. `python manage.py demo_reset` gives a fresh start.

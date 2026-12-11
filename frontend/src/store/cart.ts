@@ -7,6 +7,8 @@ export interface CartItem {
   productId: string
   name: string
   price: number
+  /** Price before a running discount (for the strike-through), when there is one. */
+  originalPrice?: number
   /** Last known stock; the cart never lets quantity exceed it. */
   stock: number
   quantity: number
@@ -21,7 +23,8 @@ interface CartState {
   remove: (productId: string) => void
   clear: () => void
   /** Refreshes the stock snapshot from the server and clamps quantities / drops sold-out items. */
-  syncStock: (productId: string, stock: number) => void
+  /** Updates stock (and, when given, the current price) of an item from fresh product data. */
+  syncStock: (productId: string, stock: number, current?: { price: number; originalPrice?: number }) => void
 }
 
 export const useCart = create<CartState>()(
@@ -41,7 +44,7 @@ export const useCart = create<CartState>()(
           items: existing
             ? state.items.map((item) =>
                 item.productId === product.id
-                  ? { ...item, quantity: next, stock: product.stock, price: product.price }
+                  ? { ...item, quantity: next, stock: product.stock, price: product.price, originalPrice: product.originalPrice }
                   : item,
               )
             : [
@@ -50,6 +53,7 @@ export const useCart = create<CartState>()(
                   productId: product.id,
                   name: product.name,
                   price: product.price,
+                  originalPrice: product.originalPrice,
                   stock: product.stock,
                   quantity: next,
                   imageUrl: product.imageUrl,
@@ -75,12 +79,12 @@ export const useCart = create<CartState>()(
 
       clear: () => set({ items: [] }),
 
-      syncStock: (productId, stock) =>
+      syncStock: (productId, stock, current) =>
         set((state) => ({
           items: state.items
             .map((item) =>
               item.productId === productId
-                ? { ...item, stock, quantity: Math.min(item.quantity, stock) }
+                ? { ...item, ...(current && { price: current.price, originalPrice: current.originalPrice }), stock, quantity: Math.min(item.quantity, stock) }
                 : item,
             )
             .filter((item) => item.quantity > 0),
