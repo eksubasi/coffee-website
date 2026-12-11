@@ -38,6 +38,11 @@ Legend: ✅ allowed · ❌ denied (403) · 🌐 public (no login needed)
 | `GET /api/manage/audit-log` (KAN-85) | ❌ 401 | ❌ | ✅ | ✅ | ❌ | `IsSalesManager \| IsProductManager` |
 | `GET`, `POST /api/manage/categories`; `GET`, `PUT`, `PATCH`, `DELETE /api/manage/categories/{id}` (KAN-59) | ❌ 401 | ❌ | ❌ | ✅ | ❌ | `IsProductManager` |
 | `GET /api/manage/reports/revenue` (KAN-79) | ❌ 401 | ❌ | ✅ | ❌ | ❌ | `IsSalesManager` |
+| `GET /api/manage/comments/`; `PATCH /api/manage/comments/{id}/approve/`, `/api/manage/comments/{id}/reject/` (KAN-57) | ❌ 401 | ❌ | ❌ | ✅ | ❌ | `IsProductManager` |
+| `GET /api/manage/pricing`; `PATCH /api/manage/products/{id}/price` (KAN-76) | ❌ 401 | ❌ | ✅ | ❌ | ❌ | `IsSalesManager` |
+| `GET`, `POST /api/manage/discounts`; `GET`, `DELETE /api/manage/discounts/{id}` (KAN-76) | ❌ 401 | ❌ | ✅ | ❌ | ❌ | `IsSalesManager` |
+| `GET /api/manage/refunds`; `GET`, `PATCH /api/manage/refunds/{id}` (KAN-82) | ❌ 401 | ❌ | ✅ | ❌ | ❌ | `IsSalesManager` |
+| `GET /api/manage/support/conversations`; `GET /api/support/conversations/{id}/context` | ❌ 401 | ❌ | ❌ | ❌ | ✅ | `IsSupportAgent` |
 
 Rows marked with a ticket key are added by that ticket's PR.
 
@@ -59,3 +64,7 @@ they are built:
 role's sample endpoint (own role → 200, other roles → 403, anonymous → 401).
 `backend/accounts/test_public_endpoints.py` checks that public endpoints
 stay reachable without login.
+`backend/accounts/test_security_matrix.py` (KAN-91) collects every manager
+route from the URL conf and calls each method with every role and without
+login, against the table above. A new manager route fails the test until it
+is added to the test's `EXPECTED` map and to this table.
