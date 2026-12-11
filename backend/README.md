@@ -48,6 +48,16 @@ Safe to run repeatedly.
 pytest
 ```
 
+750 tests as of KAN-91 (Sprint 4). Notable suites:
+
+| File | Covers |
+| --- | --- |
+| `accounts/test_security_matrix.py` | Every manager route from the URL conf × every role and anonymous (see `docs/role-matrix.md`) |
+| `accounts/test_encryption_rotation.py` | `FIELD_ENCRYPTION_KEY` rotation, step by step |
+| `catalog/tests/test_discount_campaigns.py` | Discount rounding, start/end instants, expiry vs. purchase-time prices |
+| `orders/tests/test_refund_stock_and_price.py` | Refund approval restores stock; amount uses the price paid |
+| `reports/tests.py` | Revenue and profit/loss report (KAN-79) |
+
 ## Invoice email
 
 New invoices schedule PDF email delivery after the checkout transaction
