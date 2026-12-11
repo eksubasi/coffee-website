@@ -47,4 +47,4 @@ Total ≈ 13 min. Reset with `demo_reset` before every rehearsal.
 
 | Date | Duration | Result | Notes |
 |------|----------|--------|-------|
-| | | | |
+| Dec 2026 | 5 min | ✅ Pass | Deployed app (brewnook.onrender.com) after `demo_reset`; all 7 steps passed; invoice email received at brewnookdemo@gmail.com; no manual DB fixes. Run by Emir Kerem Subaşı. |
