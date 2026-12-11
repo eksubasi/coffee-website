@@ -10,6 +10,7 @@ Django + Django REST Framework API for Brewnook.
 | `payments/` | Mock bank endpoint and hashed card tokens |
 | `orders/` | Orders, order items and deliveries (product-manager endpoints) |
 | `wishlist/` | Customer wishlist: saved products API (`/api/wishlist`) |
+| `reports/` | Sales-manager revenue and profit/loss report (`/api/manage/reports/revenue`) |
 | `catalog/` | Products and categories: models, `seed_catalog` command, public catalog API |
 | `requirements.txt` | Pinned Python dependencies |
 | `.env.example` | Template for `backend/.env` (local values only) |

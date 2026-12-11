@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "chat",
     "invoices",
     "wishlist",
+    "reports",
 ]
 
 MIDDLEWARE = [
