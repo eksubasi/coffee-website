@@ -16,6 +16,10 @@ from catalog.signals import discount_created
 from orders.checkout import checkout
 from payments.models import PaymentToken
 
+from types import SimpleNamespace
+
+from wishlist.models import WishlistItem
+
 DISCOUNTS = "/api/manage/discounts"
 PRICING = "/api/manage/pricing"
 
@@ -271,3 +275,45 @@ def test_checkout_freezes_discounted_price_and_rate(kenya):
     item.refresh_from_db()
     assert item.unit_price == Decimal("416.00")
     assert item.discount_rate == Decimal("0.2000")
+
+def test_discount_sends_one_wishlist_email_per_user(
+    sales, beans, kenya, brazil, mailoutbox, monkeypatch,
+    django_capture_on_commit_callbacks,
+):
+    colombia = make_product(beans, "COL", "300.00")
+    first = User.objects.create_user(email="first@example.test", password="x")
+    second = User.objects.create_user(email="second@example.test", password="x")
+
+    WishlistItem.objects.create(user=first, product=kenya)
+    WishlistItem.objects.create(user=first, product=brazil)
+    WishlistItem.objects.create(user=second, product=colombia)
+
+    def immediate_thread(*, target, args, daemon):
+        return SimpleNamespace(start=lambda: target(*args))
+
+    monkeypatch.setattr("wishlist.discount_notifications.Thread", immediate_thread)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = sales.post(
+            DISCOUNTS,
+            {
+                "product_ids": [kenya.pk, brazil.pk, colombia.pk],
+                "rate": "0.20",
+                "ends_at": in_days(7),
+            },
+            format="json",
+        )
+        assert response.status_code == 201
+        assert not mailoutbox
+
+    assert len(mailoutbox) == 2
+    by_recipient = {message.to[0]: message.body for message in mailoutbox}
+    assert set(by_recipient) == {first.email, second.email}
+
+    assert f"{kenya.name}: 520.00 TRY → 416.00 TRY" in by_recipient[first.email]
+    assert f"{brazil.name}: 400.00 TRY → 320.00 TRY" in by_recipient[first.email]
+    assert colombia.name not in by_recipient[first.email]
+
+    assert f"{colombia.name}: 300.00 TRY → 240.00 TRY" in by_recipient[second.email]
+    assert kenya.name not in by_recipient[second.email]
+    assert brazil.name not in by_recipient[second.email]
