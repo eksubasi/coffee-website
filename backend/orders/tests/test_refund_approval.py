@@ -259,3 +259,22 @@ def test_two_managers_approving_at_once_restore_stock_once(customer, products):
 
     assert sorted(results) == ["conflict", "ok"]
     assert reload(products[0]).quantity_in_stock == 13
+
+
+def test_approved_refund_emails_customer_with_amount(
+    sales, customer, delivered, products, mailoutbox,
+    django_capture_on_commit_callbacks,
+):
+    refund = ask(customer, delivered, products[1])
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = sales.patch(url(refund), APPROVE, format="json")
+        assert response.status_code == 200, response.data
+        assert len(mailoutbox) == 0
+
+    assert len(mailoutbox) == 1
+    message = mailoutbox[0]
+    assert message.to == [customer.email]
+    assert message.subject == f"Brewnook refund approved for order #{delivered.pk}"
+    assert "250.50 TRY" in message.body
+    assert f"RF-{refund.pk:06d}" in message.body
