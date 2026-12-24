@@ -10,7 +10,6 @@ from django.db import connection
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from catalog.models import Product
 from orders.models import Order, OrderItem, RefundRequest
 from orders.refund_approval import RefundDecisionError, approve_refund, refund_approved
 from orders.refunds import request_refund
@@ -55,7 +54,6 @@ def reload(obj):
 
 
 def test_approve_restores_stock_and_refunds_to_card(sales, customer, delivered, products):
-    Product.objects.filter(pk=products[0].pk).update(popularity=5)
     refund = ask(customer, delivered, products[0], quantity=1)
 
     response = sales.patch(url(refund), {**APPROVE, "note": "Box intact"}, format="json")
@@ -69,7 +67,7 @@ def test_approve_restores_stock_and_refunds_to_card(sales, customer, delivered, 
     assert response.data["decision_note"] == "Box intact"
     product = reload(products[0])
     assert product.quantity_in_stock == 11
-    assert product.popularity == 4
+    assert product.popularity == 3  # KAN-89: (2 sold - 1 refunded) x 3
 
 
 def test_approve_needs_received_back_confirmation(sales, customer, delivered, products):

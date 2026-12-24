@@ -5,7 +5,7 @@ GET /api/products/              paginated list, optional ?category=<id>
 GET /api/products/?search=      search in name OR description (KAN-25)
 GET /api/products/?ordering=    price | -price | popularity | -popularity (KAN-25)
                                 price sorts by the price paid now, after discounts (KAN-76)
-GET /api/products/<id>/         one product
+GET /api/products/<id>/         one product (counts as a view, KAN-89)
 GET /api/categories/            all categories
 """
 from django.db.models import Avg, Count
@@ -15,6 +15,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
 
 from catalog.models import Category, Product
+from catalog.popularity import record_view
 from catalog.serializers import CategorySerializer, ProductSerializer
 
 
@@ -75,6 +76,13 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
                 raise ValidationError({"category": "Must be a category id (integer)."})
             queryset = queryset.filter(category_id=int(category_id))
         return queryset
+
+    def retrieve(self, request, *args, **kwargs):
+        # KAN-89: opening a product page makes it more popular. An unknown id
+        # already raised 404 in super(), so only real products are counted.
+        response = super().retrieve(request, *args, **kwargs)
+        record_view(request.session, response.data["id"])
+        return response
 
 
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):

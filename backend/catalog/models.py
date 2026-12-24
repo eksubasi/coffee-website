@@ -4,7 +4,7 @@ Catalog models for Brewnook (KAN-22).
 Req 9: every product has at least id, name, model, serial number, description,
 quantity in stock, price, warranty status and distributor information.
 Req 11: cost may be left empty -> it defaults to 50% of the sale price.
-Req 7: products can be sorted by popularity, so we keep a counter.
+Req 7: products can be sorted by popularity (score: see catalog/popularity.py).
 KAN-76 (Req 11): the sales manager sets prices and runs discount campaigns.
 The original price is never changed by a discount; the discounted price is
 computed from the discount that is active right now.
@@ -116,7 +116,10 @@ class Product(models.Model):
     weight_capacity = models.CharField(max_length=100, blank=True)
 
     #  Req 7: sort by popularity 
+    # KAN-89: units sold in the last 90 days x 3 + view_count. Do not set these
+    # two by hand, catalog/popularity.py keeps them up to date.
     popularity = models.PositiveIntegerField(default=0)
+    view_count = models.PositiveIntegerField(default=0)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

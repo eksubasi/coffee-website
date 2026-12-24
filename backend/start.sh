@@ -14,6 +14,9 @@ else
   python manage.py seed_users
 fi
 
+# KAN-89: sales older than 90 days stop counting in "sort by popularity".
+python manage.py recompute_popularity
+
 exec daphne \
   -b 0.0.0.0 \
   -p "${PORT:-8000}" \

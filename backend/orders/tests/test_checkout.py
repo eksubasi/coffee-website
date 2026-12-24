@@ -70,7 +70,7 @@ def test_checkout_decrements_stock_and_increases_popularity(api, customer, produ
 
     products[0].refresh_from_db()
     assert products[0].quantity_in_stock == 7
-    assert products[0].popularity == 3
+    assert products[0].popularity == 9  # KAN-89: 3 sold x 3
 
 
 def test_checkout_empties_cart_and_creates_deliveries(api, customer, products, token):

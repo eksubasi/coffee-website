@@ -2,7 +2,7 @@
 KAN-82 (Req 16): the sales manager decides on a refund request.
 
 Approve (only after the product was received back), all in one transaction:
-- stock += quantity, popularity -= quantity (the sale is undone)
+- stock += quantity, popularity recalculated (the sale is undone, KAN-89)
 - mock refund to the card the order was paid with (reference + last 4 digits)
 - the request becomes APPROVED; when every item of the order is fully
   refunded, the order becomes REFUNDED
@@ -18,11 +18,11 @@ Reject: the request becomes REJECTED; its quantity can be requested again.
 """
 from django.db import transaction
 from django.db.models import F
-from django.db.models.functions import Greatest
 from django.dispatch import Signal
 from django.utils import timezone
 
 from catalog.models import Product
+from catalog.popularity import recompute_popularity
 
 from .models import Order, RefundRequest
 
@@ -63,7 +63,6 @@ def approve_refund(refund_id, manager, note=""):
     Product.objects.select_for_update().filter(pk=item.product_id).first()
     Product.objects.filter(pk=item.product_id).update(
         quantity_in_stock=F("quantity_in_stock") + refund.quantity,
-        popularity=Greatest(F("popularity") - refund.quantity, 0),
     )
 
     # Mock refund: no real payment provider, so we only record where the
@@ -72,6 +71,8 @@ def approve_refund(refund_id, manager, note=""):
     refund.refund_reference = f"RF-{refund.pk:06d}"
     refund.refunded_to_last4 = order.payment_token.last4 if order.payment_token else ""
     refund.save()
+    # KAN-89: after the save, so the refunded units are no longer counted.
+    recompute_popularity([item.product_id])
 
     items = order.items.prefetch_related("refund_requests")
     if all(i.refunded_quantity >= i.quantity for i in items):

@@ -109,6 +109,13 @@ Query parameters for `/api/products/` (can be combined):
 | `page` | `?page=2` | Page number |
 | `page_size` | `?page_size=24` | Items per page, max 100 |
 
+`popularity` (KAN-89) = units sold in the last 90 days x 3 + product views.
+Cancelled orders and refunded units do not count. A view is a
+`GET /api/products/<id>/`, counted once per product per session. Checkout,
+cancel, refund approval and views update it immediately;
+`python manage.py recompute_popularity` (run by `start.sh`) drops sales older
+than 90 days.
+
 Out-of-stock products are **not** filtered out: they still appear in lists and
 search results with `"in_stock": false`, and the frontend disables
 "Add to cart" (Req 7).
