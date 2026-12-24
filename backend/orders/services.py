@@ -3,10 +3,10 @@ from functools import partial
 
 from django.db import transaction
 from django.db.models import F
-from django.db.models.functions import Greatest
 from django.utils import timezone
 
 from catalog.models import Product
+from catalog.popularity import recompute_popularity
 from .email import STATUS_TEXT, send_order_status_email
 from .models import Delivery, Order
 
@@ -89,8 +89,8 @@ def change_order_status(order_id, new_status):
 def cancel_order(order_id, user):
     """Customer cancels their own order while it is still processing (KAN-65).
 
-    Every item's quantity goes back into stock and the popularity added at
-    checkout is taken back, since the sale did not happen. The order row is
+    Every item's quantity goes back into stock and popularity is recalculated
+    without this order, since the sale did not happen. The order row is
     locked first, so a double click or a product manager shipping the order
     at the same moment cannot restore the stock twice or cancel a shipped order.
 
@@ -115,10 +115,10 @@ def cancel_order(order_id, user):
     for item in items:
         Product.objects.filter(pk=item.product_id).update(
             quantity_in_stock=F("quantity_in_stock") + item.quantity,
-            # Never below 0 (orders made before popularity existed).
-            popularity=Greatest(F("popularity") - item.quantity, 0),
         )
 
     order.status = Order.Status.CANCELLED
     order.save(update_fields=["status", "updated_at"])
+    # KAN-89: after the status change, so this order is no longer counted.
+    recompute_popularity([item.product_id for item in items])
     return order

@@ -8,7 +8,7 @@ from django.db import connection
 from rest_framework.test import APIClient
 
 from accounts.models import User
-from catalog.models import Product
+from catalog.popularity import recompute_popularity
 from orders.models import Delivery, Order, OrderItem
 from orders.services import StatusChangeError, cancel_order
 
@@ -38,14 +38,16 @@ def test_cancel_processing_order_restores_stock(customer_client, order, products
 
 
 def test_cancel_takes_back_popularity(customer_client, order, products):
-    Product.objects.filter(pk=products[0].pk).update(popularity=5)
+    recompute_popularity()
+    products[0].refresh_from_db()
+    assert products[0].popularity == 6  # KAN-89: 2 sold x 3
 
     customer_client.post(f"/api/orders/{order.id}/cancel")
 
     products[0].refresh_from_db()
     products[1].refresh_from_db()
-    assert products[0].popularity == 3
-    assert products[1].popularity == 0  # was 0, does not go negative
+    assert products[0].popularity == 0
+    assert products[1].popularity == 0
 
 
 @pytest.mark.parametrize(

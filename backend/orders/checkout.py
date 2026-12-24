@@ -11,6 +11,7 @@ from django.db.models import F
 
 from cart.models import Cart
 from catalog.models import Product
+from catalog.popularity import recompute_popularity
 
 from .models import Order, OrderItem
 
@@ -67,8 +68,9 @@ def checkout(user, address, payment_token):
         )
         Product.objects.filter(pk=product.pk).update(
             quantity_in_stock=F("quantity_in_stock") - item.quantity,
-            popularity=F("popularity") + item.quantity,
         )
+    # KAN-89: the new sale counts in "sort by popularity" right away.
+    recompute_popularity(products)
 
     create_invoice(order)
 
