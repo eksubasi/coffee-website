@@ -8,11 +8,14 @@ from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.db import connections
 from rest_framework.test import APIClient
 
 from accounts.models import User
 from cart.models import Cart, CartItem
 from catalog.models import Category, Product
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 from .models import Conversation
 
@@ -94,3 +97,40 @@ def test_guest_conversation_has_no_customer_context():
 
     assert response.status_code == 200
     assert response.data == {"customer": None, "cart": None, "orders": [], "wishlist": []}
+@pytest.mark.django_db(transaction=True)
+def test_simultaneous_claim_assigns_conversation_to_one_agent():
+    first_agent = User.objects.create_user(
+        email="first-agent@example.com",
+        password="x",
+        role=User.Role.SUPPORT_AGENT,
+    )
+    second_agent = User.objects.create_user(
+        email="second-agent@example.com",
+        password="x",
+        role=User.Role.SUPPORT_AGENT,
+    )
+    conversation = Conversation.objects.create(guest_key="a" * 64)
+    url = reverse(
+        "support-conversation-action",
+        args=[conversation.pk, "claim"],
+    )
+    barrier = Barrier(2)
+
+    def claim(agent):
+        try:
+            client = APIClient()
+            client.force_authenticate(user=agent)
+            barrier.wait(timeout=5)
+            return client.post(url).status_code
+        finally:
+            connections.close_all()
+
+    agents = [first_agent, second_agent]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(claim, agents))
+
+    assert sorted(results) == [204, 409]
+
+    conversation.refresh_from_db()
+    assert conversation.status == Conversation.Status.ACTIVE
+    assert conversation.assigned_agent_id == agents[results.index(204)].pk

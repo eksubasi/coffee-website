@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { ChatPanel } from '@/components/support/ChatPanel'
@@ -8,6 +8,8 @@ import { formatPrice } from '@/lib/utils'
 import {
   getSupportContext,
   listSupportConversations,
+  changeSupportConversation,
+  connectToSupportQueue,
   type SupportConversation,
 } from '@/lib/support-chat'
 
@@ -15,58 +17,146 @@ export function SupportListPage() {
   const [conversations, setConversations] = useState<SupportConversation[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [pending, setPending] = useState(false)
+  const currentRequest = useRef<AbortController | null>(null)
+
+  const load = useCallback(async () => {
+    currentRequest.current?.abort()
+    const request = new AbortController()
+    currentRequest.current = request
+
+    try {
+      const result = await listSupportConversations(request.signal)
+      if (!request.signal.aborted) {
+        setConversations(result)
+        setError('')
+      }
+    } catch (reason) {
+      if (!request.signal.aborted) {
+        setError(reason instanceof Error ? reason.message : 'Could not load chats.')
+      }
+    } finally {
+      if (!request.signal.aborted) setLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
-    let timer: number | undefined
+    let socket: WebSocket | undefined
+    let retry: number | undefined
 
-    async function load() {
-      try {
-        const result = await listSupportConversations(controller.signal)
-        if (!controller.signal.aborted) {
-          setConversations(result)
-          setError('')
-        }
-      } catch (reason) {
-        if (!controller.signal.aborted) {
-          setError(reason instanceof Error ? reason.message : 'Could not load chats.')
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false)
-          timer = window.setTimeout(load, 3000)
-        }
+    function reconnect() {
+      if (!controller.signal.aborted) {
+        retry = window.setTimeout(() => { void connect() }, 3000)
       }
     }
 
-    void load()
+    async function connect() {
+      try {
+        const connection = await connectToSupportQueue(controller.signal)
+        if (controller.signal.aborted) {
+          connection.close()
+          return
+        }
+
+        socket = connection
+        connection.onopen = () => { void load() }
+        connection.onmessage = () => { void load() }
+        connection.onclose = reconnect
+      } catch {
+        reconnect()
+      }
+    }
+
+    const initialLoad = window.setTimeout(() => { void load() }, 0)
+    void connect()
+
     return () => {
       controller.abort()
-      window.clearTimeout(timer)
+      currentRequest.current?.abort()
+      window.clearTimeout(retry)
+      socket?.close()
+      window.clearTimeout(initialLoad)
     }
-  }, [])
+  }, [load])
+
+  async function act(id: string, action: 'claim' | 'release' | 'close') {
+    setPending(true)
+    setActionError('')
+
+    try {
+      await changeSupportConversation(id, action)
+    } catch (reason) {
+      setActionError(
+        reason instanceof Error ? reason.message : 'Could not update this chat.',
+      )
+    } finally {
+      await load()
+      setPending(false)
+    }
+  }
 
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Support chats</h1>
       {loading && <p role="status">Loading chats…</p>}
       {error && <p role="alert" className="text-destructive">{error}</p>}
-      {!loading && !error && conversations.length === 0 && <p>No conversations yet.</p>}
-      <ul className="space-y-2">
-        {conversations.map((conversation) => (
-          <li key={conversation.id}>
-            <Link
-              className="block rounded-md border p-3 hover:bg-muted"
-              to={`/manage/support/${conversation.id}`}
-            >
-              <strong>{conversation.customer || 'Guest'}</strong>
-              <p className="text-sm text-muted-foreground">
-                {new Date(conversation.last_activity).toLocaleString()}
-              </p>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {actionError && <p role="alert" className="text-destructive">{actionError}</p>}
+
+      {(['open', 'active'] as const).map((status) => {
+        const rows = conversations.filter((conversation) => conversation.status === status)
+
+        return (
+          <section key={status} className="space-y-2">
+            <h2 className="text-lg font-semibold">
+              {status === 'open' ? 'Open queue' : 'My active chats'}
+            </h2>
+            {!loading && !error && rows.length === 0 && <p>No chats.</p>}
+
+            <ul className="space-y-2">
+              {rows.map((row) => (
+                <li
+                  key={row.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3"
+                >
+                  <div>
+                    <Link className="font-semibold underline" to={`/manage/support/${row.id}`}>
+                      {row.customer || 'Guest'}
+                    </Link>
+                    <p className="text-sm text-muted-foreground">
+                      {new Date(row.last_activity).toLocaleString()}
+                    </p>
+                  </div>
+
+                  {status === 'open' ? (
+                    <Button disabled={pending} onClick={() => void act(row.id, 'claim')}>
+                      Claim
+                    </Button>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        disabled={pending}
+                        onClick={() => void act(row.id, 'release')}
+                      >
+                        Release
+                      </Button>
+                      <Button
+                        variant="outline"
+                        disabled={pending}
+                        onClick={() => void act(row.id, 'close')}
+                      >
+                        Close
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      })}
     </div>
   )
 }

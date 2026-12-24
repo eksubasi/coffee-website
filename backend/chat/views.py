@@ -8,7 +8,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.db.models.functions import Coalesce
 
 from accounts.permissions import IsSupportAgent
@@ -20,7 +20,7 @@ from wishlist.models import WishlistItem
 from accounts.models import User
 
 from .models import Conversation
-from .services import can_access, guest_key
+from .services import can_access, guest_key, notify_queue_changed
 
 
 @ensure_csrf_cookie
@@ -48,7 +48,11 @@ class ConversationCreateView(APIView):
 
             owner = {"user__isnull": True, "guest_key": guest_key(request.session)}
 
-        conversation = Conversation.objects.filter(**owner).first()
+        conversation = (
+            Conversation.objects.filter(**owner)
+            .exclude(status=Conversation.Status.CLOSED)
+            .first()
+        )
         if conversation is not None:
             return Response({"id": str(conversation.pk)})
 
@@ -56,6 +60,7 @@ class ConversationCreateView(APIView):
             user=request.user if request.user.is_authenticated else None,
             guest_key="" if request.user.is_authenticated else owner["guest_key"],
         )
+        notify_queue_changed()
         return Response({"id": str(conversation.pk)}, status=201)
 
 
@@ -96,15 +101,23 @@ class SupportConversationListView(APIView):
     def get(self, request):
         conversations = (
             Conversation.objects.select_related("user")
+            .filter(
+                Q(status=Conversation.Status.OPEN)
+                | Q(
+                    status=Conversation.Status.ACTIVE,
+                    assigned_agent=request.user,
+                )
+            )
             .annotate(
                 last_activity=Coalesce(Max("messages__created_at"), "created_at"),
             )
-            .order_by("-last_activity", "-id")[:50]
+            .order_by("-last_activity", "-id")
         )
         return Response([
             {
                 "id": str(conversation.pk),
                 "customer": conversation.user.email if conversation.user else None,
+                "status": conversation.status,
                 "last_activity": conversation.last_activity.isoformat(),
             }
             for conversation in conversations
@@ -160,4 +173,48 @@ class SupportConversationContextView(APIView):
                 ],
             },
             headers=headers,
+        )
+class SupportConversationActionView(APIView):
+    permission_classes = [IsSupportAgent]
+
+    def post(self, request, pk, action):
+        status = Conversation.Status
+        conversation = Conversation.objects.filter(pk=pk)
+
+        if action == "claim":
+            updated = conversation.filter(status=status.OPEN).update(
+                status=status.ACTIVE,
+                assigned_agent=request.user,
+            )
+        elif action in {"release", "close"}:
+            updated = conversation.filter(
+                status=status.ACTIVE,
+                assigned_agent=request.user,
+            ).update(
+                status=status.OPEN if action == "release" else status.CLOSED,
+                assigned_agent=None,
+            )
+        else:
+            raise Http404
+
+        if not updated:
+            if not conversation.exists():
+                raise Http404
+            return Response(
+                {"detail": "This action is no longer available."},
+                status=409,
+            )
+        notify_queue_changed()
+        return Response(status=204)
+class SupportQueueTicketView(APIView):
+    permission_classes = [IsSupportAgent]
+
+    def post(self, request):
+        ticket = signing.dumps(
+            {"conversation_id": "queue", "user_id": request.user.pk},
+            salt="chat.websocket",
+        )
+        return Response(
+            {"ticket": ticket, "ws_path": "/ws/support/queue/"},
+            headers={"Cache-Control": "no-store"},
         )

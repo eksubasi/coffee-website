@@ -5,6 +5,23 @@ from django.db import models
 
 
 class Conversation(models.Model):
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        ACTIVE = "active", "Active"
+        CLOSED = "closed", "Closed"
+
+    status = models.CharField(
+        max_length=6,
+        choices=Status.choices,
+        default=Status.OPEN,
+    )
+    assigned_agent = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="assigned_support_conversations",
+    )
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

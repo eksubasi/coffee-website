@@ -1,6 +1,9 @@
 import hashlib
 
 from accounts.models import User
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
+from django.db import transaction
 
 
 def guest_key(session):
@@ -35,3 +38,16 @@ def message_data(message):
         "text": message.text,
         "created_at": message.created_at.isoformat(),
     }
+
+SUPPORT_QUEUE_GROUP = "support.queue"
+
+
+def publish_queue_change():
+    async_to_sync(get_channel_layer().group_send)(
+        SUPPORT_QUEUE_GROUP,
+        {"type": "queue.changed"},
+    )
+
+
+def notify_queue_changed():
+    transaction.on_commit(publish_queue_change, robust=True)

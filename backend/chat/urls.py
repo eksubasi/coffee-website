@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import (ConversationCreateView,ConversationTicketView,SupportConversationListView,csrf_token,SupportConversationContextView,)
+from .views import (ConversationCreateView,ConversationTicketView,SupportConversationListView,csrf_token,SupportConversationContextView,SupportConversationActionView,SupportQueueTicketView)
 
 urlpatterns = [
     path("support/csrf", csrf_token, name="support-csrf"),
@@ -23,5 +23,15 @@ urlpatterns = [
         "support/conversations/<uuid:pk>/context",
         SupportConversationContextView.as_view(),
         name="support-conversation-context",
+    ),
+    path(
+        "manage/support/conversations/<uuid:pk>/<str:action>",
+        SupportConversationActionView.as_view(),
+        name="support-conversation-action",
+    ),
+    path(
+        "manage/support/queue/ticket",
+        SupportQueueTicketView.as_view(),
+        name="support-queue-ticket",
     ),
 ]

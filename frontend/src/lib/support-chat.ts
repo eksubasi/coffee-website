@@ -17,6 +17,7 @@ export interface SupportConversation {
   id: string
   customer: string | null
   last_activity: string
+  status: 'open' | 'active'
 }
 
 async function csrfHeaders() {
@@ -42,8 +43,31 @@ export async function connectToConversation(id: string, guest: boolean) {
     },
   )
 
+  return openSupportSocket(ws_path, ticket)
+}
+
+export async function connectToSupportQueue(signal: AbortSignal) {
+  const { ticket, ws_path } = await api<{ ticket: string; ws_path: string }>(
+    '/api/manage/support/queue/ticket',
+    { method: 'POST', signal },
+  )
+
+  return openSupportSocket(ws_path, ticket)
+}
+
+export function changeSupportConversation(
+  id: string,
+  action: 'claim' | 'release' | 'close',
+) {
+  return api<void>(
+    `/api/manage/support/conversations/${encodeURIComponent(id)}/${action}`,
+    { method: 'POST' },
+  )
+}
+
+function openSupportSocket(path: string, ticket: string) {
   const base = import.meta.env.VITE_API_BASE_URL || window.location.origin
-  const url = new URL(ws_path, base)
+  const url = new URL(path, base)
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
   url.searchParams.set('ticket', ticket)
 

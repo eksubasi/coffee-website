@@ -5,8 +5,9 @@ from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from .models import Conversation, Message
-from .services import can_access, message_data
+from .services import can_access, message_data, notify_queue_changed, SUPPORT_QUEUE_GROUP
 from accounts.models import User
+from django.db import transaction
 
 
 class EchoConsumer(AsyncWebsocketConsumer):
@@ -86,6 +87,12 @@ class SupportConsumer(AsyncJsonWebsocketConsumer):
             return
 
         message = await self.save_message(text.strip())
+        if message is None:
+            await self.send_json({
+                "type": "error",
+                "detail": "This conversation is closed or not assigned to you.",
+            })
+            return
         await self.channel_layer.group_send(
             self.group_name,
             {"type": "support.message", "message": message},
@@ -137,12 +144,67 @@ class SupportConsumer(AsyncJsonWebsocketConsumer):
         return [message_data(message) for message in reversed(messages)]
 
     @database_sync_to_async
+    @transaction.atomic
     def save_message(self, text):
         user = self.scope["user"]
+        conversation = (
+            Conversation.objects.select_for_update()
+            .filter(pk=self.conversation_id)
+            .first()
+        )
+
+        if conversation is None or conversation.status == Conversation.Status.CLOSED:
+            return None
+
+        if not can_access(conversation, user, self.scope.get("guest_key", "")):
+            return None
+
+        if (
+            user.is_authenticated
+            and user.role == User.Role.SUPPORT_AGENT
+            and conversation.assigned_agent_id != user.pk
+        ):
+            return None
+
         message = Message.objects.create(
-            conversation_id=self.conversation_id,
+            conversation=conversation,
             sender=user if user.is_authenticated else None,
             sender_role=user.role if user.is_authenticated else "guest",
             text=text,
         )
+        notify_queue_changed()
         return message_data(message)
+
+class SupportQueueConsumer(AsyncJsonWebsocketConsumer):
+    async def connect(self):
+        self.joined = False
+
+        if self.scope.get("ticket_conversation") != "queue" or not await self.is_agent():
+            await self.close(code=4403)
+            return
+
+        await self.channel_layer.group_add(SUPPORT_QUEUE_GROUP, self.channel_name)
+        self.joined = True
+        await self.accept()
+
+    async def disconnect(self, close_code):
+        if self.joined:
+            await self.channel_layer.group_discard(
+                SUPPORT_QUEUE_GROUP,
+                self.channel_name,
+            )
+
+    async def queue_changed(self, event):
+        if await self.is_agent():
+            await self.send_json({"type": "queue.changed"})
+        else:
+            await self.close(code=4403)
+
+    @database_sync_to_async
+    def is_agent(self):
+        user = self.scope["user"]
+        return User.objects.filter(
+            pk=user.pk,
+            is_active=True,
+            role=User.Role.SUPPORT_AGENT,
+        ).exists()
