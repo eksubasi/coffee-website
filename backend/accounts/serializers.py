@@ -27,6 +27,32 @@ class UserSerializer(serializers.ModelSerializer):
         return mask_tax_id(user.tax_id)
 
 
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    """What a user may change about themselves (KAN-64). Name, email and tax ID stay as registered:
+    they identify the customer on invoices, so changing them is not self-service."""
+
+    class Meta:
+        model = User
+        fields = ["home_address"]
+
+    def validate_home_address(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Enter your home address.")
+        if len(value) > 500:
+            raise serializers.ValidationError("Keep the address under 500 characters.")
+        return value
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(
+        write_only=True, trim_whitespace=False, style={"input_type": "password"}
+    )
+    new_password = serializers.CharField(
+        write_only=True, trim_whitespace=False, style={"input_type": "password"}
+    )
+
+
 class RegisterSerializer(serializers.ModelSerializer):
     """Customer self-registration. The role is always ``customer``."""
 

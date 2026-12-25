@@ -22,13 +22,20 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .serializers import (
+    ChangePasswordSerializer,
     LoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
+    ProfileUpdateSerializer,
     RegisterSerializer,
     UserSerializer,
 )
-from .throttling import LoginEmailThrottle, LoginIPThrottle, RegisterIPThrottle
+from .throttling import (
+    LoginEmailThrottle,
+    LoginIPThrottle,
+    PasswordChangeThrottle,
+    RegisterIPThrottle,
+)
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -172,6 +179,58 @@ class MeView(APIView):
 
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+    def patch(self, request):
+        """Update the home address (KAN-64). Checkout uses it as the default delivery address."""
+        serializer = ProfileUpdateSerializer(request.user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(UserSerializer(request.user).data)
+
+
+class ChangePasswordView(APIView):
+    """Change the password while logged in (KAN-64).
+
+    Requires the current password. Every other session is logged out (all refresh tokens are
+    blacklisted); this browser gets a fresh refresh cookie and access token so it stays signed in.
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [PasswordChangeThrottle]
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = request.user
+
+        if not user.check_password(data["current_password"]):
+            return Response(
+                {"current_password": ["Your current password is incorrect."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if data["new_password"] == data["current_password"]:
+            return Response(
+                {"new_password": ["Choose a password different from your current one."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            validate_password(data["new_password"], user=user)
+        except DjangoValidationError as exc:
+            return Response(
+                {"new_password": list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        user.set_password(data["new_password"])
+        user.save(update_fields=["password"])
+        _blacklist_refresh_tokens(user)
+
+        refresh = RefreshToken.for_user(user)
+        response = Response(
+            {"detail": "Your password has been changed.", "access": str(refresh.access_token)}
+        )
+        _set_refresh_cookie(response, refresh)
+        return response
 
 
 class PasswordResetRequestView(APIView):

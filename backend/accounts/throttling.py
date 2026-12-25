@@ -35,3 +35,14 @@ class LoginEmailThrottle(SimpleRateThrottle):
         # Hash so arbitrary user input never ends up raw in a cache key.
         ident = hashlib.sha256(email.strip().lower().encode()).hexdigest()
         return self.cache_format % {"scope": self.scope, "ident": ident}
+
+
+class PasswordChangeThrottle(SimpleRateThrottle):
+    """Limits current-password guesses per logged-in account (KAN-64)."""
+
+    scope = "password_change"
+
+    def get_cache_key(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": request.user.pk}

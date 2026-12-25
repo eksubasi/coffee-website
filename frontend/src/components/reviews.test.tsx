@@ -23,6 +23,7 @@ const auth = (user: AuthState['user']): AuthState => ({
   login: vi.fn(),
   register: vi.fn(),
   logout: vi.fn(),
+  updateUser: vi.fn(),
 })
 const customer = { id: 1, email: 'c@x.dev', fullName: 'C', role: 'customer' } as unknown as AuthState['user']
 const manager = { id: 2, email: 'm@x.dev', fullName: 'M', role: 'product_manager' } as unknown as AuthState['user']

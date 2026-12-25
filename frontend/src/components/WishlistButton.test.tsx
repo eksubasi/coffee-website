@@ -14,6 +14,7 @@ const auth = (status: AuthState['status'], role?: string): AuthState => ({
   user: role ? ({ id: 1, email: 'x@y.z', fullName: 'X', role } as unknown as AuthState['user']) : null,
   login: vi.fn(),
   register: vi.fn(),
+  updateUser: vi.fn(),
   logout: vi.fn(),
 })
 
