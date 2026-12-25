@@ -23,6 +23,13 @@ EMAIL_BACKEND = env(
     default="django.core.mail.backends.console.EmailBackend",
 )
 
+# The Vite dev server proxies /api to Django and rewrites Host, so the browser's Origin
+# (port 5173) must be trusted for CSRF-checked requests, e.g. a guest starting a support chat.
+CSRF_TRUSTED_ORIGINS = env.list(
+    "CSRF_TRUSTED_ORIGINS",
+    default=["http://localhost:5173", "http://127.0.0.1:5173"],
+)
+
 # Local development runs over plain HTTP.
 AUTH_REFRESH_COOKIE = {**AUTH_REFRESH_COOKIE, "secure": False}  # noqa: F405
 

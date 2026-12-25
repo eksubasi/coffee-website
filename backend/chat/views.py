@@ -37,6 +37,10 @@ class ConversationCreateView(APIView):
                 raise PermissionDenied("Only customers can start a conversation.")
 
             owner = {"user": request.user}
+            # KAN-88: a guest who logs in mid-chat keeps the same conversation, and the agent's
+            # customer panel switches from "Guest" to their profile, cart, orders and wishlist.
+            if adopt_guest_conversation(request):
+                notify_queue_changed()
         else:
             SessionAuthentication().enforce_csrf(request)
 
@@ -62,6 +66,24 @@ class ConversationCreateView(APIView):
         )
         notify_queue_changed()
         return Response({"id": str(conversation.pk)}, status=201)
+
+
+def adopt_guest_conversation(request):
+    """Links this browser's open guest conversation to the customer who just logged in.
+
+    Only the same browser session can do this (the guest key is a hash of its session key), and
+    only when the customer has no open conversation of their own. Returns True if one was linked.
+    """
+    key = guest_key(request.session)
+    if not key:
+        return False
+    if Conversation.objects.filter(user=request.user).exclude(status=Conversation.Status.CLOSED).exists():
+        return False
+    return bool(
+        Conversation.objects.filter(user__isnull=True, guest_key=key)
+        .exclude(status=Conversation.Status.CLOSED)
+        .update(user=request.user, guest_key="")
+    )
 
 
 class ConversationTicketView(APIView):
@@ -122,6 +144,16 @@ class SupportConversationListView(APIView):
             }
             for conversation in conversations
         ])
+def order_item_context(item):
+    delivery = getattr(item, "delivery", None)  # missing for items created outside checkout
+    return {
+        "product_name": item.product.name,
+        "quantity": item.quantity,
+        "delivered": bool(delivery and delivery.is_completed),
+        "delivered_at": delivery.completed_at.isoformat() if delivery and delivery.completed_at else None,
+    }
+
+
 class SupportConversationContextView(APIView):
     permission_classes = [IsSupportAgent]
 
@@ -146,7 +178,7 @@ class SupportConversationContextView(APIView):
         )
         orders = (
             Order.objects.filter(user=customer)
-            .prefetch_related("items")
+            .prefetch_related("items__product", "items__delivery")
             .order_by("-created_at", "-id")[:5]
         )
         wishlist = WishlistItem.objects.filter(user=customer).select_related("product")
@@ -162,8 +194,11 @@ class SupportConversationContextView(APIView):
                     {
                         "id": order.pk,
                         "status": order.get_status_display(),
+                        "status_code": order.status,
                         "total": str(order.total_price),
                         "created_at": order.created_at.isoformat(),
+                        # KAN-88: what was ordered and whether each item has been delivered.
+                        "items": [order_item_context(item) for item in order.items.all()],
                     }
                     for order in orders
                 ],

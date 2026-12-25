@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
 import {
   connectToConversation,
   type ChatEvent,
@@ -11,8 +12,21 @@ import {
   type ChatAttachment,
 } from '@/lib/support-chat'
 
-export function ChatPanel({ id, guest }: { id: string; guest: boolean }) {
+interface ChatPanelProps {
+  id: string
+  guest: boolean
+  /** Whose side the messages are shown from: own messages sit on the right. */
+  viewer?: 'customer' | 'agent'
+  /** False hides the composer behind `sendHint` (e.g. an agent who has not claimed the chat). */
+  canSend?: boolean
+  sendHint?: string
+  /** Extra classes for the message list, e.g. a taller max height. */
+  logClassName?: string
+}
+
+export function ChatPanel({ id, guest, viewer = 'customer', canSend = true, sendHint, logClassName }: ChatPanelProps) {
   const socketRef = useRef<WebSocket | null>(null)
+  const logRef = useRef<HTMLUListElement>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState('')
   const [state, setState] = useState<'connecting' | 'connected' | 'closed'>('connecting')
@@ -75,6 +89,20 @@ export function ChatPanel({ id, guest }: { id: string; guest: boolean }) {
     }
   }, [id, guest, attempt])
 
+  // Keep the newest message in view.
+  useEffect(() => {
+    const log = logRef.current
+    if (log) log.scrollTop = log.scrollHeight
+  }, [messages])
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    // Enter sends, Shift+Enter makes a new line.
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault()
+      event.currentTarget.form?.requestSubmit()
+    }
+  }
+
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
@@ -120,62 +148,90 @@ export function ChatPanel({ id, guest }: { id: string; guest: boolean }) {
       )}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
-      <ul role="log" aria-label="Chat messages" className="max-h-64 space-y-2 overflow-y-auto">
-        {messages.map((message) => (
-          <li key={message.id} className="rounded-md bg-muted p-2 text-sm">
-            <strong>{message.sender_role === 'support_agent' ? 'Support' : 'Customer'}</strong>
-            <p className="whitespace-pre-wrap break-words">{message.text}</p>
-            {message.attachment && <AttachmentView attachment={message.attachment} />}
-          </li>
-        ))}
+      <ul
+        ref={logRef}
+        role="log"
+        aria-label="Chat messages"
+        className={cn('max-h-64 space-y-2 overflow-y-auto', logClassName)}
+      >
+        {state === 'connected' && messages.length === 0 && (
+          <li className="py-6 text-center text-sm text-muted-foreground">No messages yet.</li>
+        )}
+        {messages.map((message) => {
+          const fromAgent = message.sender_role === 'support_agent'
+          const own = viewer === 'agent' ? fromAgent : !fromAgent
+          return (
+            <li key={message.id} className={cn('flex', own ? 'justify-end' : 'justify-start')}>
+              <div
+                className={cn(
+                  'max-w-[85%] rounded-2xl px-3 py-2 text-sm',
+                  own ? 'rounded-br-sm bg-primary text-primary-foreground' : 'rounded-bl-sm bg-muted',
+                )}
+              >
+                <strong className="block text-xs opacity-80">{fromAgent ? 'Support' : 'Customer'}</strong>
+                {message.text && <p className="whitespace-pre-wrap break-words">{message.text}</p>}
+                {message.attachment && <AttachmentView attachment={message.attachment} />}
+                <time dateTime={message.created_at} className="mt-0.5 block text-right text-[10px] opacity-70">
+                  {new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </time>
+              </div>
+            </li>
+          )
+        })}
       </ul>
 
-      <form onSubmit={(event) => void send(event)} className="space-y-2">
-        <Textarea
-          aria-label="Message"
-          placeholder="Write a message"
-          maxLength={2000}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <div className="flex min-w-0 items-center gap-2">
-          <input
-            ref={fileInput}
-            type="file"
-            aria-label="Attach a file"
-            accept=".pdf,.png,.jpg,.jpeg,.webp,.mp4,.webm"
-            className="hidden"
-            disabled={sending}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+      {canSend ? (
+        <form onSubmit={(event) => void send(event)} className="space-y-2">
+          <Textarea
+            aria-label="Message"
+            placeholder="Write a message"
+            maxLength={2000}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={onKeyDown}
           />
+          <div className="flex min-w-0 items-center gap-2">
+            <input
+              ref={fileInput}
+              type="file"
+              aria-label="Attach a file"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.mp4,.webm"
+              className="hidden"
+              disabled={sending}
+              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            />
 
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              disabled={sending}
+              onClick={() => fileInput.current?.click()}
+            >
+              {file ? 'Change file' : 'Attach file'}
+            </Button>
+
+            {file && (
+              <span className="min-w-0 truncate text-sm text-muted-foreground" title={file.name}>
+                {file.name}
+              </span>
+            )}
+          </div>
           <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="shrink-0"
-            disabled={sending}
-            onClick={() => fileInput.current?.click()}
+            type="submit"
+            disabled={sending || state !== 'connected' || (!draft.trim() && !file)}
           >
-            {file ? 'Change file' : 'Attach file'}
+            {sending ? 'Sending…' : 'Send'}
           </Button>
-
-          {file && (
-            <span className="min-w-0 truncate text-sm text-muted-foreground" title={file.name}>
-              {file.name}
-            </span>
-          )}
-        </div>
-        <Button
-          type="submit"
-          disabled={sending || state !== 'connected' || (!draft.trim() && !file)}
-        >
-          {sending ? 'Sending…' : 'Send'}
-        </Button>
-      </form>
+        </form>
+      ) : (
+        <p className="rounded-md border border-dashed p-3 text-center text-sm text-muted-foreground">{sendHint}</p>
+      )}
     </div>
   )
 }
+
 function AttachmentView({ attachment }: { attachment: ChatAttachment }) {
   const [preview, setPreview] = useState('')
   const [error, setError] = useState('')
