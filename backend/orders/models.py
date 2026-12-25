@@ -212,3 +212,26 @@ class RefundRequest(models.Model):
 
     def __str__(self):
         return f"Refund #{self.pk} ({self.status}) for order item #{self.order_item_id}"
+
+
+class IdempotencyKey(models.Model):
+    """KAN-98: remembers the response of a checkout sent with an Idempotency-Key
+    header, so a retried or double-submitted request returns the same order
+    instead of creating a second one. Keys are scoped per user."""
+
+    MAX_LENGTH = 255
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="idempotency_keys"
+    )
+    key = models.CharField(max_length=MAX_LENGTH)
+    response_json = models.JSONField()
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "key"], name="idempotency_key_unique_per_user"),
+        ]
+
+    def __str__(self):
+        return f"Idempotency key {self.key!r} for user {self.user_id}"

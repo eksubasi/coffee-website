@@ -1,3 +1,8 @@
+import json
+
+from django.contrib.auth import get_user_model
+from django.core.serializers.json import DjangoJSONEncoder
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
@@ -7,7 +12,7 @@ from rest_framework.views import APIView
 from accounts.permissions import IsCustomer, IsProductManager
 from audit.mixins import AuditMixin
 
-from .models import Delivery, Order, OrderItem, RefundRequest
+from .models import Delivery, IdempotencyKey, Order, OrderItem, RefundRequest
 from .serializers import (
     CustomerOrderSerializer,
     DeliverySerializer,
@@ -25,6 +30,8 @@ from .services import (
     change_order_status,
     complete_delivery,
 )
+
+User = get_user_model()
 
 
 def customer_orders():
@@ -109,24 +116,52 @@ class CustomerOrderDetailView(CustomerOrderMixin, generics.RetrieveAPIView):
 
 class CheckoutView(APIView):
     """POST /api/checkout  -> turns the cart into an order (201), or
-    409 with the items that do not have enough stock, or 400 if the cart is empty."""
+    409 with the items that do not have enough stock, or 400 if the cart is empty.
+
+    KAN-98: an optional Idempotency-Key header makes the request safe to retry.
+    The first successful response is stored for (user, key); the same key
+    returns that stored 201 response again and never creates a second order.
+    Without the header the endpoint behaves as before.
+    """
 
     permission_classes = [IsCustomer]
 
     def post(self, request):
-        serializer = CheckoutSerializer(data=request.data, context={"request": request})
-        serializer.is_valid(raise_exception=True)
-        try:
-            order = checkout(
-                request.user,
-                serializer.validated_data["address"],
-                serializer.validated_data["payment_token"],
+        key = request.headers.get("Idempotency-Key", "").strip()
+        if len(key) > IdempotencyKey.MAX_LENGTH:
+            raise ValidationError(
+                {"idempotency_key": [f"Must be at most {IdempotencyKey.MAX_LENGTH} characters."]}
             )
+
+        try:
+            with transaction.atomic():
+                if key:
+                    # Lock the user row so two requests with the same key run one
+                    # after the other: the second one finds the stored response.
+                    User.objects.select_for_update().filter(pk=request.user.pk).first()
+                    stored = IdempotencyKey.objects.filter(user=request.user, key=key).first()
+                    if stored is not None:
+                        return Response(stored.response_json, status=status.HTTP_201_CREATED)
+
+                serializer = CheckoutSerializer(data=request.data, context={"request": request})
+                serializer.is_valid(raise_exception=True)
+                order = checkout(
+                    request.user,
+                    serializer.validated_data["address"],
+                    serializer.validated_data["payment_token"],
+                )
+                order = customer_orders().get(pk=order.pk)
+                data = CustomerOrderSerializer(order).data
+                if key:
+                    IdempotencyKey.objects.create(
+                        user=request.user,
+                        key=key,
+                        response_json=json.loads(json.dumps(data, cls=DjangoJSONEncoder)),
+                    )
         except CheckoutError as exc:
             code = status.HTTP_409_CONFLICT if exc.problems else status.HTTP_400_BAD_REQUEST
             return Response({"detail": exc.message, "problems": exc.problems}, status=code)
-        order = customer_orders().get(pk=order.pk)
-        return Response(CustomerOrderSerializer(order).data, status=status.HTTP_201_CREATED)
+        return Response(data, status=status.HTTP_201_CREATED)
 
 
 class CustomerOrderCancelView(APIView):
