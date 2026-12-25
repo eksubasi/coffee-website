@@ -1,10 +1,11 @@
 import { MessageCircle, X } from 'lucide-react'
-import { useState } from 'react'
-
+import { useEffect, useState } from 'react'
 import { ChatPanel } from '@/components/support/ChatPanel'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/auth-context'
 import { openConversation } from '@/lib/support-chat'
+
+const PENDING_GUEST_CHAT_KEY = 'brewnook.support.pendingGuestChat'
 
 export function SupportWidget() {
   const { status, user } = useAuth()
@@ -14,9 +15,10 @@ export function SupportWidget() {
 }
 
 function CustomerChat({ guest }: { guest: boolean }) {
-  const [open, setOpen] = useState(false)
+  const [resumeOnMount] = useState(() => !guest && sessionStorage.getItem(PENDING_GUEST_CHAT_KEY) === '1',)
+  const [open, setOpen] = useState(resumeOnMount)
   const [id, setId] = useState<string>()
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(resumeOnMount)
   const [error, setError] = useState('')
 
   async function startChat() {
@@ -25,12 +27,42 @@ function CustomerChat({ guest }: { guest: boolean }) {
     try {
       const response = await openConversation(guest)
       setId(response.id)
+      if (guest) {
+        sessionStorage.setItem(PENDING_GUEST_CHAT_KEY, '1')
+      } else {
+        sessionStorage.removeItem(PENDING_GUEST_CHAT_KEY)
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not start a chat.')
     } finally {
       setLoading(false)
     }
   }
+  useEffect(() => {
+    if (!resumeOnMount) return
+
+    let cancelled = false
+
+    void openConversation(false)
+      .then((response) => {
+        if (cancelled) return
+        sessionStorage.removeItem(PENDING_GUEST_CHAT_KEY)
+        setId(response.id)
+      })
+      .catch((reason: unknown) => {
+        if (cancelled) return
+        setError(
+          reason instanceof Error ? reason.message : 'Could not resume the chat.',
+        )
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [resumeOnMount])
 
   return (
     <aside aria-label="Customer support" className="fixed right-4 bottom-4 z-50">
