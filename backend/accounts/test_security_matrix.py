@@ -52,6 +52,8 @@ EXPECTED = {
     "manage-invoice-export": ({SALES, PRODUCT}, "/api/manage/invoices/export.pdf"),
     "audit-log": ({SALES, PRODUCT}, "/api/manage/audit-log"),
     "support-agent-conversations": ({SUPPORT}, "/api/manage/support/conversations"),
+    "support-conversation-action": ({SUPPORT}, "/api/manage/support/conversations/{id}/{action}",),
+    "support-queue-ticket": ({SUPPORT}, "/api/manage/support/queue/ticket",),
     "support-conversation-context": ({SUPPORT}, "/api/support/conversations/{id}/context"),
 }
 
@@ -105,6 +107,8 @@ CASES = [
 
 def url_for(name):
     route = ROUTES[name][0]
+    if name == "support-conversation-action":
+        return reverse(name, kwargs={"pk": MISSING_UUID, "action": "claim"})
     if "<uuid:pk>" in route:
         return reverse(name, kwargs={"pk": MISSING_UUID})
     if "pk" in route:

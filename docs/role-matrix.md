@@ -43,6 +43,8 @@ Legend: ✅ allowed · ❌ denied (403) · 🌐 public (no login needed)
 | `GET`, `POST /api/manage/discounts`; `GET`, `DELETE /api/manage/discounts/{id}` (KAN-76) | ❌ 401 | ❌ | ✅ | ❌ | ❌ | `IsSalesManager` |
 | `GET /api/manage/refunds`; `GET`, `PATCH /api/manage/refunds/{id}` (KAN-82) | ❌ 401 | ❌ | ✅ | ❌ | ❌ | `IsSalesManager` |
 | `GET /api/manage/support/conversations`; `GET /api/support/conversations/{id}/context` | ❌ 401 | ❌ | ❌ | ❌ | ✅ | `IsSupportAgent` |
+| `POST /api/manage/support/conversations/{id}/{action}` | ❌ 401 | ❌ | ❌ | ❌ | ✅ | `IsSupportAgent` |
+| `POST /api/manage/support/queue/ticket` | ❌ 401 | ❌ | ❌ | ❌ | ✅ | `IsSupportAgent` |
 
 Rows marked with a ticket key are added by that ticket's PR.
 
