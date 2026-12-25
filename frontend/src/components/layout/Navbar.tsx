@@ -8,6 +8,7 @@ import { useAuth } from '@/context/auth-context'
 import { isStaff } from '@/lib/manage-nav'
 import { selectItemCount, useCart } from '@/store/cart'
 import { useWishlist } from '@/store/wishlist'
+import { toast } from '@/lib/toast'
 
 export function Navbar() {
   const count = useCart(selectItemCount)
@@ -16,13 +17,14 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur">
-      <Container className="flex h-16 items-center justify-between">
-        <Link to="/" className="flex shrink-0 items-center gap-2 text-lg font-semibold text-primary">
+      {/* Phones: logo + menu on the first row, the search box on its own full-width row below. */}
+      <Container className="flex flex-wrap items-center justify-between gap-y-2 py-2 sm:h-16 sm:flex-nowrap sm:py-0">
+        <Link to="/" className="flex shrink-0 items-center gap-2 text-lg font-semibold text-primary" aria-label="Brewnook home">
           <Coffee className="size-6 text-accent" aria-hidden="true" />
           <span className="hidden min-[420px]:inline">Brewnook</span>
         </Link>
 
-        <SearchBar className="mx-2 min-w-0 max-w-md flex-1 sm:mx-3" />
+        <SearchBar className="order-last w-full min-w-0 basis-full sm:order-none sm:mx-3 sm:w-auto sm:max-w-md sm:flex-1 sm:basis-auto" />
 
         <nav aria-label="Main" className="flex shrink-0 items-center gap-0.5 text-sm font-medium sm:gap-1">
           <NavLink
@@ -98,7 +100,7 @@ export function Navbar() {
                   {user.fullName || user.email}
                 </span>
               </NavLink>
-              <Button variant="outline" size="sm" onClick={() => void logout()}>
+              <Button variant="outline" size="sm" onClick={() => void logout().then(() => toast('You’re logged out.'))}>
                 Log out
               </Button>
             </div>

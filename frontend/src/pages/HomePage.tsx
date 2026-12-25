@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getCategories } from '@/lib/catalog'
 import { useAsync } from '@/lib/use-async'
+import { usePageTitle } from '@/lib/use-page-title'
 
 export function HomePage() {
+  usePageTitle()
   const { data: categories, error, loading, reload } = useAsync(getCategories, [])
 
   return (

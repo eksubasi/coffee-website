@@ -1,10 +1,12 @@
 import { Coffee, LogOut, Store } from 'lucide-react'
-import { Link, NavLink, Outlet, ScrollRestoration } from 'react-router-dom'
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom'
 
 import { Toaster } from '@/components/common/Toaster'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/context/auth-context'
-import { isStaff, OVERVIEW_ICON, ROLE_LABELS, sectionsFor } from '@/lib/manage-nav'
+import { isStaff, MANAGE_SECTIONS, OVERVIEW_ICON, ROLE_LABELS, sectionsFor } from '@/lib/manage-nav'
+import { toast } from '@/lib/toast'
+import { usePageTitle } from '@/lib/use-page-title'
 import { cn } from '@/lib/utils'
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -20,6 +22,10 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 export function ManageLayout() {
   const { user, logout } = useAuth()
   const sections = sectionsFor(user?.role)
+  // Tab title from the current section, e.g. "Deliveries · Manage · Brewnook" (KAN-69).
+  const { pathname } = useLocation()
+  const section = MANAGE_SECTIONS.find((sec) => pathname.split('/')[2] === sec.path)
+  usePageTitle(section ? `${section.label} · Manage` : 'Manage')
   const OverviewIcon = OVERVIEW_ICON
 
   const menu = (
@@ -79,7 +85,7 @@ export function ManageLayout() {
                   {isStaff(user.role) && <p className="text-xs text-muted-foreground">{ROLE_LABELS[user.role]}</p>}
                 </div>
               )}
-              <Button variant="outline" size="sm" onClick={() => void logout()}>
+              <Button variant="outline" size="sm" onClick={() => void logout().then(() => toast('You’re logged out.'))}>
                 <LogOut aria-hidden="true" /> Log out
               </Button>
             </div>

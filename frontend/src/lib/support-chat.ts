@@ -97,7 +97,16 @@ export interface SupportContext {
       }[]
       total_price: string
     } | null
-    orders: { id: number; status: string; total: string; created_at: string }[]
+    orders: {
+      id: number
+      /** Display label, e.g. "In transit". */
+      status: string
+      /** processing | in-transit | delivered | cancelled | refunded */
+      status_code?: string
+      total: string
+      created_at: string
+      items?: { product_name: string; quantity: number; delivered: boolean; delivered_at: string | null }[]
+    }[]
     wishlist: { product_id: number; name: string }[]
   }
   

@@ -25,7 +25,7 @@ export function Layout() {
       </main>
       <Footer />
       <SupportWidget />
-      <Toaster />
+      <Toaster className="bottom-20" />
       <ScrollRestoration />
     </div>
   )

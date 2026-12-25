@@ -17,7 +17,8 @@ describe('invoiceNumber', () => {
 describe('order status labels', () => {
   it('has a readable label for every status', () => {
     expect(STATUS_LABEL['in-transit']).toBe('In transit')
-    expect(Object.keys(STATUS_LABEL).sort()).toEqual(['cancelled', 'delivered', 'in-transit', 'processing'])
+    // 'refunded': the backend sets it after an approved refund (KAN-82), so it needs a label too.
+    expect(Object.keys(STATUS_LABEL).sort()).toEqual(['cancelled', 'delivered', 'in-transit', 'processing', 'refunded'])
   })
 })
 

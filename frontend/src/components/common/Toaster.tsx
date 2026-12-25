@@ -11,7 +11,8 @@ const iconColor: Record<ToastVariant, string> = {
 }
 
 /** Renders the toasts created with `toast(...)`. Mount once, in the Layout. */
-export function Toaster() {
+/** `className` can move the stack, e.g. above the floating support button in the store. */
+export function Toaster({ className }: { className?: string }) {
   const toasts = useToasts((state) => state.toasts)
   const dismiss = useToasts((state) => state.dismiss)
 
@@ -19,7 +20,10 @@ export function Toaster() {
     // Live region: screen readers announce new toasts. Errors use role="alert" to interrupt.
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-4 sm:items-end"
+      className={cn(
+        'pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-4 sm:items-end',
+        className,
+      )}
     >
       {toasts.map((t) => {
         const Icon = icons[t.variant]

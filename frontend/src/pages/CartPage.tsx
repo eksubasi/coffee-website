@@ -12,8 +12,11 @@ import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from '@/comp
 import { getProduct } from '@/lib/catalog'
 import { formatPrice } from '@/lib/utils'
 import { selectItemCount, selectSubtotal, useCart } from '@/store/cart'
+import { usePageTitle } from '@/lib/use-page-title'
+import { toast } from '@/lib/toast'
 
 export function CartPage() {
+  usePageTitle('Your cart')
   const items = useCart((s) => s.items)
   const itemCount = useCart(selectItemCount)
   const subtotal = useCart(selectSubtotal)
@@ -76,7 +79,14 @@ export function CartPage() {
     <div className="space-y-6">
       <div className="flex items-end justify-between gap-4">
         <h1 className="text-2xl font-bold">Your cart</h1>
-        <Button variant="ghost" size="sm" onClick={clear}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            clear()
+            toast('Your cart is empty now.')
+          }}
+        >
           Clear cart
         </Button>
       </div>
@@ -123,7 +133,10 @@ export function CartPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => remove(item.productId)}
+                    onClick={() => {
+                      remove(item.productId)
+                      toast(`Removed ${item.name} from your cart.`)
+                    }}
                     aria-label={`Remove ${item.name} from cart`}
                   >
                     <Trash2 />

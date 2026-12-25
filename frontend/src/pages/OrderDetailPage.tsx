@@ -14,6 +14,7 @@ import { cancelOrder, getOrder, REFUND_LABEL, type Order, type OrderItem, type R
 import { toast } from '@/lib/toast'
 import { useAsync } from '@/lib/use-async'
 import { cn, formatPrice } from '@/lib/utils'
+import { usePageTitle } from '@/lib/use-page-title'
 
 const REFUND_STYLE: Record<RefundStatus, string> = {
   requested: 'border-accent/40 bg-accent/10 text-foreground',
@@ -27,6 +28,7 @@ function formatDate(iso: string) {
 
 export function OrderDetailPage() {
   const { id = '' } = useParams()
+  usePageTitle(`Order #${id}`)
   const { data: loaded, error, loading, reload: retry } = useAsync(() => getOrder(id), [id])
   // Set after a successful cancel, so the page updates without reloading.
   const [cancelled, setCancelled] = useState<Order>()
