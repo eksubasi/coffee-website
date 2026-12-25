@@ -7,8 +7,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/context/auth-context'
 import { ApiError } from '@/lib/api'
+import { usePageTitle } from '@/lib/use-page-title'
+import { toast } from '@/lib/toast'
 
 export function LoginPage() {
+  usePageTitle('Log in')
   const { status, login } = useAuth()
   const navigate = useNavigate()
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/'
@@ -24,7 +27,8 @@ export function LoginPage() {
     setError(undefined)
     setBusy(true)
     try {
-      await login(email.trim(), password)
+      const user = await login(email.trim(), password)
+      toast.success(user.fullName ? `Welcome back, ${user.fullName.split(' ')[0]}!` : 'Welcome back!')
       navigate(from, { replace: true })
     } catch (e) {
       setError(e instanceof ApiError && e.status !== 0 ? e.message : 'Could not reach the server. Try again.')

@@ -12,6 +12,7 @@ import { CartPage } from '@/pages/CartPage'
 import { CategoryPage } from '@/pages/CategoryPage'
 import { CheckoutPage } from '@/pages/CheckoutPage'
 import { HomePage } from '@/pages/HomePage'
+import { ErrorPage } from '@/pages/ErrorPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { CategoriesStockPage } from '@/pages/manage/CategoriesStockPage'
 import { CommentsPage } from '@/pages/manage/CommentsPage'
@@ -62,6 +63,7 @@ const MANAGE_SUBPAGES: Partial<Record<string, { path: string; element: ReactElem
 const router = createBrowserRouter([
   {
     element: <Layout />,
+    errorElement: <ErrorPage />,
     children: [
       { index: true, element: <HomePage /> },
       { path: 'category/:id', element: <CategoryPage /> },
@@ -97,6 +99,7 @@ const router = createBrowserRouter([
     // Manager area (KAN-49): staff only, own layout with a role-based sidebar.
     path: '/manage',
     element: <StaffRoute />,
+    errorElement: <ErrorPage />,
     children: [
       {
         element: <ManageLayout />,

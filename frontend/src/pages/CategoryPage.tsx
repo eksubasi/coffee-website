@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { ProductGridSkeleton } from '@/components/common/Skeletons'
 import { getCategories, getProducts, parseSort } from '@/lib/catalog'
 import { useAsync } from '@/lib/use-async'
+import { usePageTitle } from '@/lib/use-page-title'
 
 export function CategoryPage() {
   const { id = '' } = useParams()
@@ -18,6 +19,7 @@ export function CategoryPage() {
   const products = useAsync(() => getProducts({ categoryId: id, sort }), [id, sort])
 
   const category = categories.data?.find((c) => c.id === id)
+  usePageTitle(category?.name)
 
   return (
     <div className="space-y-6">

@@ -9,6 +9,8 @@ import { Label } from '@/components/ui/label'
 import { useAuth } from '@/context/auth-context'
 import { addressProblem } from '@/lib/address'
 import { ApiError } from '@/lib/api'
+import { usePageTitle } from '@/lib/use-page-title'
+import { toast } from '@/lib/toast'
 
 type Errors = Partial<Record<'fullName' | 'email' | 'taxId' | 'homeAddress' | 'password', string>>
 
@@ -22,6 +24,7 @@ const FIELD_MAP: Record<string, keyof Errors> = {
 }
 
 export function RegisterPage() {
+  usePageTitle('Create an account')
   const { status, register } = useAuth()
   const navigate = useNavigate()
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/'
@@ -55,6 +58,7 @@ export function RegisterPage() {
     setBusy(true)
     try {
       await register({ ...form, email: form.email.trim(), fullName: form.fullName.trim(), taxId: form.taxId.trim(), homeAddress: form.homeAddress.trim() })
+      toast.success('Your account is ready. Welcome to Brewnook!')
       navigate(from, { replace: true })
     } catch (e) {
       if (e instanceof ApiError && e.status === 400 && e.data && typeof e.data === 'object') {

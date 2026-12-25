@@ -2,7 +2,7 @@ import { api, apiBlob, ApiError } from '@/lib/api'
 import { digitsOnly } from '@/lib/card'
 import type { CardInput } from '@/lib/card'
 
-export type OrderStatus = 'processing' | 'in-transit' | 'delivered' | 'cancelled'
+export type OrderStatus = 'processing' | 'in-transit' | 'delivered' | 'cancelled' | 'refunded'
 
 export interface OrderItem {
   id: number
@@ -188,6 +188,7 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   'in-transit': 'In transit',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
+  refunded: 'Refunded',
 }
 
 /** Use the stored invoice number instead of generating one from the order. */

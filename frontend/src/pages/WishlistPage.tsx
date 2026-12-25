@@ -13,9 +13,11 @@ import { useAsync } from '@/lib/use-async'
 import { getWishlist, type WishlistItem } from '@/lib/wishlist'
 import { cn } from '@/lib/utils'
 import { useWishlist } from '@/store/wishlist'
+import { usePageTitle } from '@/lib/use-page-title'
 import { useState } from 'react'
 
 export function WishlistPage() {
+  usePageTitle('Wishlist')
   const { data, error, loading, reload } = useAsync(getWishlist, [])
   // Products removed on this page disappear at once without refetching the list.
   const [removed, setRemoved] = useState<number[]>([])

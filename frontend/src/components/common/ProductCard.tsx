@@ -30,7 +30,7 @@ export function ProductCard({ product }: { product: Product }) {
             {product.categoryName && (
               <p className="text-xs font-medium uppercase tracking-wide text-accent-strong">{product.categoryName}</p>
             )}
-            <h3 className="font-medium leading-snug group-hover:text-primary">{product.name}</h3>
+            <h2 className="font-medium leading-snug group-hover:text-primary">{product.name}</h2>
             <div className="mt-auto space-y-2 pt-1">
               <PriceTag price={product.price} originalPrice={product.originalPrice} />
               <StockBadge stock={product.stock} />

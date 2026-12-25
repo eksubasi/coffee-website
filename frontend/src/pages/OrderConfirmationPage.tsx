@@ -8,9 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getOrder, invoiceNumber } from '@/lib/orders'
 import { useAsync } from '@/lib/use-async'
+import { usePageTitle } from '@/lib/use-page-title'
 
 export function OrderConfirmationPage() {
   const { id = '' } = useParams()
+  usePageTitle(`Order #${id} confirmed`)
   const { data: order, error, loading, reload: retry } = useAsync(() => getOrder(id), [id])
 
   if (loading) return <Skeleton className="h-64 w-full" aria-label="Loading your order" />

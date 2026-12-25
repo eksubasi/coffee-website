@@ -19,10 +19,13 @@ import { useAsync } from '@/lib/use-async'
 import { useRatingSummary } from '@/lib/use-rating-summary'
 import { useCart } from '@/store/cart'
 import type { Product } from '@/types'
+import { usePageTitle } from '@/lib/use-page-title'
+import { toast } from '@/lib/toast'
 
 export function ProductPage() {
   const { id = '' } = useParams()
   const { data: product, error, loading, reload } = useAsync(() => getProduct(id), [id])
+  usePageTitle(product?.name ?? (error ? 'Product not found' : undefined))
 
   if (loading) {
     return (
@@ -88,8 +91,10 @@ function ProductDetail({ product }: { product: Product }) {
   }
 
   const handleAdd = () => {
-    setJustAdded(add(product, quantity))
+    const added = add(product, quantity)
+    setJustAdded(added)
     setRequested(1)
+    if (added > 0) toast.success(`Added ${added} × ${product.name} to your cart.`)
   }
 
   const addButton = (

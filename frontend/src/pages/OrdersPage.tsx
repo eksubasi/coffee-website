@@ -10,12 +10,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { getOrders, type Order } from '@/lib/orders'
 import { useAsync } from '@/lib/use-async'
 import { formatPrice } from '@/lib/utils'
+import { usePageTitle } from '@/lib/use-page-title'
 
 function itemCount(order: Order) {
   return order.items.reduce((n, i) => n + i.quantity, 0)
 }
 
 export function OrdersPage() {
+  usePageTitle('My orders')
   // Always fetched fresh when the page opens, so a status change by the product manager shows up on refresh.
   const first = useAsync(() => getOrders(1), [])
   const [more, setMore] = useState<Order[]>([])

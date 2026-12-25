@@ -1,3 +1,4 @@
+import { MessageCircle, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { ChatPanel } from '@/components/support/ChatPanel'
@@ -52,9 +53,13 @@ function CustomerChat({ guest }: { guest: boolean }) {
       <Button
         type="button"
         aria-expanded={open}
+        aria-label={open ? 'Close support' : 'Chat with support'}
         onClick={() => setOpen((current) => !current)}
+        className="ml-auto flex rounded-full shadow-lg max-sm:size-12 max-sm:p-0"
       >
-        {open ? 'Close support' : 'Chat with support'}
+        {open ? <X aria-hidden="true" /> : <MessageCircle aria-hidden="true" />}
+        {/* Phones get a round icon button, so it doesn't cover the page text. */}
+        <span className="max-sm:sr-only">{open ? 'Close support' : 'Chat with support'}</span>
       </Button>
     </aside>
   )

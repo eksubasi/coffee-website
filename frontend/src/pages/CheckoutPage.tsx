@@ -13,10 +13,12 @@ import { loadServerCart } from '@/lib/cart-sync'
 import { CheckoutProblem, placeOrder, type StockProblem } from '@/lib/orders'
 import { formatPrice } from '@/lib/utils'
 import { selectSubtotal, useCart } from '@/store/cart'
+import { usePageTitle } from '@/lib/use-page-title'
 
 const EMPTY_CARD: CardInput = { number: '', expiry: '', cvv: '', holder: '' }
 
 export function CheckoutPage() {
+  usePageTitle('Checkout')
   const { user } = useAuth()
   const navigate = useNavigate()
   const items = useCart((s) => s.items)

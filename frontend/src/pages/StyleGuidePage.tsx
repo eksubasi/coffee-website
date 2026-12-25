@@ -11,6 +11,7 @@ import { DataTable, type Column } from '@/components/manage/DataTable'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import type { Product } from '@/types'
+import { usePageTitle } from '@/lib/use-page-title'
 
 /** Dev-only page (/styleguide) showing the design tokens and shared components. See STYLE_GUIDE.md. */
 
@@ -67,6 +68,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export function StyleGuidePage() {
+  usePageTitle('Style guide')
   const [confirmOpen, setConfirmOpen] = useState(false)
 
   return (

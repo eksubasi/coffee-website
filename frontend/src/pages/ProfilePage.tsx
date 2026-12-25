@@ -11,6 +11,7 @@ import { ApiError } from '@/lib/api'
 import { changePassword, updateHomeAddress, type User } from '@/lib/auth'
 import { isStaff, ROLE_LABELS } from '@/lib/manage-nav'
 import { toast } from '@/lib/toast'
+import { usePageTitle } from '@/lib/use-page-title'
 
 /** The backend already masks the tax ID (KAN-85: only the last 2 digits); show its stars as dots. */
 function displayTaxId(masked: string): string {
@@ -31,6 +32,7 @@ function fieldError(e: unknown, field: string): string | undefined {
  */
 export function ProfilePage() {
   const { user } = useAuth()
+  usePageTitle('Your profile')
   if (!user) return null // ProtectedRoute only renders this page for logged-in users
 
   return (
