@@ -3,8 +3,9 @@ import { useId, useState } from 'react'
 import { ErrorState } from '@/components/ErrorState'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ApiError } from '@/lib/api'
-import { defaultRange, getRevenueReport, type Bucket, type DateRange } from '@/lib/manage-sales'
+import { errorMessage } from '@/lib/api'
+import { getRevenueReport, type Bucket } from '@/lib/manage-reports'
+import { defaultRange, type DateRange } from '@/lib/manage-sales'
 import { useAsync } from '@/lib/use-async'
 import { cn, formatPrice } from '@/lib/utils'
 
@@ -65,7 +66,8 @@ export function RevenuePanel() {
 
       {report.error ? (
         <ErrorState
-          message={report.error instanceof ApiError && report.error.status === 400 ? report.error.message : "We couldn't load the report."}
+          // KAN-129: the backend's message (built by describeError) for 4xx, friendly text for 5xx/network.
+          message={errorMessage(report.error, "We couldn't load the report.")}
           onRetry={report.reload}
         />
       ) : report.loading || !report.data || !totals ? (

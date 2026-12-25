@@ -23,6 +23,7 @@ import { InvoicesPage } from '@/pages/manage/InvoicesPage'
 import { ManageHomePage } from '@/pages/manage/ManageHomePage'
 import { ManageProductsPage } from '@/pages/manage/ManageProductsPage'
 import { ProductFormPage } from '@/pages/manage/ProductFormPage'
+import { RevenuePage } from '@/pages/manage/RevenuePage'
 import { RefundsPage } from '@/pages/manage/sales/RefundsPage'
 import { SalesDashboardPage } from '@/pages/manage/sales/SalesDashboardPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -46,7 +47,7 @@ const MANAGE_PAGES: Partial<Record<string, ReactElement>> = {
   comments: <CommentsPage />,
   invoices: <InvoicesPage />,
   sales: <SalesDashboardPage />,
-  revenue: <SalesDashboardPage defaultTab="revenue" />,
+  revenue: <RevenuePage />,
   refunds: <RefundsPage />,
 }
 

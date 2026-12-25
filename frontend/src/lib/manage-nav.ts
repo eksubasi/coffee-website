@@ -102,7 +102,7 @@ export const MANAGE_SECTIONS: ManageSection[] = [
     icon: BarChart3,
     roles: ['sales_manager'],
     description: 'Revenue and profit/loss between two dates.',
-    ticket: 'KAN-80',
+    ticket: 'KAN-129',
   },
   {
     path: 'refunds',
