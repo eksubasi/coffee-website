@@ -21,6 +21,8 @@ import { InvoicesPage } from '@/pages/manage/InvoicesPage'
 import { ManageHomePage } from '@/pages/manage/ManageHomePage'
 import { ManageProductsPage } from '@/pages/manage/ManageProductsPage'
 import { ProductFormPage } from '@/pages/manage/ProductFormPage'
+import { RefundsPage } from '@/pages/manage/sales/RefundsPage'
+import { SalesDashboardPage } from '@/pages/manage/sales/SalesDashboardPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { OrderConfirmationPage } from '@/pages/OrderConfirmationPage'
 import { OrderDetailPage } from '@/pages/OrderDetailPage'
@@ -41,6 +43,9 @@ const MANAGE_PAGES: Partial<Record<string, ReactElement>> = {
   deliveries: <DeliveriesPage />,
   comments: <CommentsPage />,
   invoices: <InvoicesPage />,
+  sales: <SalesDashboardPage />,
+  revenue: <SalesDashboardPage defaultTab="revenue" />,
+  refunds: <RefundsPage />,
 }
 
 /** Extra pages under a section, with the same role check as the section (e.g. /manage/products/new). */

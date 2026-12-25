@@ -90,10 +90,10 @@ export const MANAGE_SECTIONS: ManageSection[] = [
   // Sales manager (Req 11)
   {
     path: 'sales',
-    label: 'Pricing & discounts',
+    label: 'Sales dashboard',
     icon: Percent,
     roles: ['sales_manager'],
-    description: 'Set prices and run discounts.',
+    description: 'Prices, discounts, invoices and revenue on one screen.',
     ticket: 'KAN-80',
   },
   {

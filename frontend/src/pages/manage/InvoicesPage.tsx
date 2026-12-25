@@ -19,6 +19,7 @@ import {
 } from '@/lib/manage-orders'
 import { toast } from '@/lib/toast'
 import { useAsync } from '@/lib/use-async'
+import { InvoicesPanel } from '@/pages/manage/sales/InvoicesPanel'
 
 interface InvoiceRow {
   invoiceId: number
@@ -59,19 +60,18 @@ function toInvoiceRows(deliveries: Delivery[]): InvoiceRow[] {
 /**
  * /manage/invoices — read-only invoice list with PDF downloads (KAN-61, Req 12).
  * Product managers: built from the deliveries endpoint, so it lists every invoice of an order
- * that has not been cancelled. Sales managers get the date-range list once KAN-78 adds its API.
+ * that has not been cancelled. Sales managers get the invoices by date range (KAN-78 / KAN-80).
  */
 export function InvoicesPage() {
   const { user } = useAuth()
   if (user?.role !== 'product_manager') {
     return (
       <div className="space-y-6">
-        <h1 className="type-title">Invoices</h1>
-        <EmptyState
-          icon={FileText}
-          title="Invoices by date range are coming"
-          hint="The sales manager's invoice list needs the invoices API from KAN-78. Until then, open an invoice from the customer's order."
-        />
+        <div>
+          <h1 className="type-title">Invoices</h1>
+          <p className="type-caption">Invoices issued in a date range. Print or save them all as one PDF.</p>
+        </div>
+        <InvoicesPanel />
       </div>
     )
   }
