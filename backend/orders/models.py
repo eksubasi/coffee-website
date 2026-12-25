@@ -35,6 +35,13 @@ class Order(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-id"]
+        indexes = [
+            # KAN-100. user_id already has the index Django adds to every FK;
+            # this one serves "my orders, newest first" in a single index scan.
+            models.Index(fields=["user", "-created_at"], name="order_user_created_idx"),
+            # Reports and the invoice/date-range screens filter by date.
+            models.Index(fields=["created_at"], name="order_created_at_idx"),
+        ]
 
     def __str__(self):
         return f"Order #{self.pk} ({self.status})"

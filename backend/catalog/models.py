@@ -12,6 +12,8 @@ computed from the discount that is active right now.
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVector, SearchVectorField
 from django.db import models
 from django.db.models import (
     DecimalField,
@@ -124,10 +126,26 @@ class Product(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # KAN-100: full-text search document, computed by PostgreSQL from name
+    # (weight A) and description (weight B) and stored, so the GIN index below
+    # can serve ?search= without recomputing to_tsvector per row.
+    search_vector = models.GeneratedField(
+        expression=SearchVector("name", weight="A", config="english")
+        + SearchVector("description", weight="B", config="english"),
+        output_field=SearchVectorField(),
+        db_persist=True,
+    )
+
     objects = ProductQuerySet.as_manager()
 
     class Meta:
         ordering = ["name"]
+        indexes = [
+            # KAN-100. category_id already has the index Django adds to every FK.
+            GinIndex(fields=["search_vector"], name="product_search_vector_gin"),
+            models.Index(fields=["price"], name="product_price_idx"),
+            models.Index(fields=["popularity"], name="product_popularity_idx"),
+        ]
         constraints = [ # req 17 example of defensive programming
             models.CheckConstraint(condition=Q(price__gte=0), name="product_price_non_negative"),
             # KAN-98: PositiveIntegerField already adds a >= 0 check in PostgreSQL;
