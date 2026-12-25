@@ -130,6 +130,11 @@ class Product(models.Model):
         ordering = ["name"]
         constraints = [ # req 17 example of defensive programming
             models.CheckConstraint(condition=Q(price__gte=0), name="product_price_non_negative"),
+            # KAN-98: PositiveIntegerField already adds a >= 0 check in PostgreSQL;
+            # this named constraint makes the rule explicit and testable.
+            models.CheckConstraint(
+                condition=Q(quantity_in_stock__gte=0), name="product_stock_non_negative"
+            ),
             models.CheckConstraint(
                 condition=Q(cost__isnull=True) | Q(cost__gte=0),
                 name="product_cost_non_negative",

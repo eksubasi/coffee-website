@@ -18,7 +18,8 @@ GET / PUT / PATCH /api/manage/categories/{id}
 DELETE /api/manage/categories/{id}        409 while it still has products
 """
 from django.db import IntegrityError, transaction
-from django.db.models import Count, ProtectedError
+from django.db.models import Count, F, ProtectedError
+from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -93,8 +94,16 @@ class ManageProductViewSet(AuditMixin, viewsets.ModelViewSet):
             if new_stock > MAX_STOCK:
                 raise ValidationError({"change": [f"Stock cannot be more than {MAX_STOCK}."]})
 
-            product.quantity_in_stock = new_stock
-            product.save(update_fields=["quantity_in_stock", "updated_at"])
+            # KAN-98: relative changes use F() like every other stock path, so
+            # the database applies the delta to the locked row's current value.
+            if "quantity_in_stock" in data:
+                stock_value = new_stock
+            else:
+                stock_value = F("quantity_in_stock") + data["change"]
+            Product.objects.filter(pk=pk).update(
+                quantity_in_stock=stock_value, updated_at=timezone.now()
+            )
+            product.refresh_from_db()
 
         return Response(ManageProductSerializer(product).data)
 
