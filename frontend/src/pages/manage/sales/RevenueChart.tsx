@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { bucketLabel, type Bucket, type ReportBucket } from '@/lib/manage-sales'
+import { bucketLabel, type Bucket, type ReportBucket } from '@/lib/manage-reports'
 import { formatPrice } from '@/lib/utils'
 
 const W = 720

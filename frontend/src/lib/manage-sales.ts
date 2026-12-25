@@ -8,7 +8,7 @@
  *   DELETE /api/manage/discounts/{id}                stop a campaign
  *   GET    /api/manage/invoices?from=&to=            invoices issued in the range (paginated, 24 a page)
  *   GET    /api/manage/invoices/export.pdf?from=&to= every invoice in the range as one PDF
- *   GET    /api/manage/reports/revenue?from=&to=&bucket=day|week|month
+ *   GET    /api/manage/reports/revenue  -> see manage-reports.ts
  *   GET    /api/manage/refunds[?status=...]          PATCH /api/manage/refunds/{id}
  */
 import { api, apiBlob } from '@/lib/api'
@@ -152,61 +152,10 @@ export function exportInvoicesPdf(from: string, to: string): Promise<Blob> {
   return apiBlob(`/api/manage/invoices/export.pdf?${new URLSearchParams({ from, to })}`)
 }
 
-// --- revenue and profit --------------------------------------------------------------------------------
+// --- revenue and profit: moved to manage-reports.ts (KAN-129), re-exported for existing imports ---
 
-export type Bucket = 'day' | 'week' | 'month'
-
-export interface ReportFigures {
-  orderCount: number
-  revenue: number
-  refundTotal: number
-  cost: number
-  /** revenue - cost; negative is a loss. */
-  profit: number
-}
-
-export interface ReportBucket extends ReportFigures {
-  start: string
-  end: string
-}
-
-export interface RevenueReport {
-  from: string
-  to: string
-  bucket: Bucket
-  totals: ReportFigures
-  buckets: ReportBucket[]
-}
-
-function toFigures(raw: Raw): ReportFigures {
-  return {
-    orderCount: num(raw.order_count),
-    revenue: num(raw.revenue),
-    refundTotal: num(raw.refund_total),
-    cost: num(raw.cost),
-    profit: num(raw.profit),
-  }
-}
-
-export async function getRevenueReport(from: string, to: string, bucket: Bucket): Promise<RevenueReport> {
-  const raw = await api<Raw>(`/api/manage/reports/revenue?${new URLSearchParams({ from, to, bucket })}`)
-  return {
-    from: str(raw.from),
-    to: str(raw.to),
-    bucket: (str(raw.bucket) || bucket) as Bucket,
-    totals: toFigures((raw.totals ?? {}) as Raw),
-    buckets: Array.isArray(raw.buckets)
-      ? (raw.buckets as Raw[]).map((b) => ({ ...toFigures(b), start: str(b.start), end: str(b.end) }))
-      : [],
-  }
-}
-
-/** Short x-axis label for a report bucket: "3 Dec" for days and weeks, "Dec 26" for months. */
-export function bucketLabel(b: Pick<ReportBucket, 'start'>, bucket: Bucket): string {
-  const d = new Date(`${b.start}T00:00:00`)
-  if (bucket === 'month') return d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' })
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-}
+export { bucketLabel, getRevenueReport } from '@/lib/manage-reports'
+export type { Bucket, ReportBucket, ReportFigures, RevenueReport } from '@/lib/manage-reports'
 
 // --- refunds (Req 16) ---------------------------------------------------------------------------------
 
