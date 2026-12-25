@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework.test import APIClient
+from core.testing import details_of
 
 User = get_user_model()
 
@@ -76,7 +77,7 @@ def test_empty_home_address_is_rejected(logged_in, customer):
     response = logged_in.patch(reverse("auth-me"), {"home_address": "   "}, format="json")
 
     assert response.status_code == 400
-    assert "home_address" in response.json()
+    assert "home_address" in details_of(response)
     customer.refresh_from_db()
     assert customer.home_address == "1 Old Street, Istanbul"
 
@@ -127,14 +128,14 @@ def test_wrong_current_password_is_rejected(logged_in, customer):
     response = change(logged_in, current="not-my-password")
 
     assert response.status_code == 400
-    assert "current_password" in response.json()
+    assert "current_password" in details_of(response)
     customer.refresh_from_db()
     assert customer.check_password(PASSWORD)
 
 
 def test_weak_or_same_new_password_is_rejected(logged_in):
-    assert "new_password" in change(logged_in, new="123").json()
-    assert "new_password" in change(logged_in, new=PASSWORD).json()
+    assert "new_password" in details_of(change(logged_in, new="123"))
+    assert "new_password" in details_of(change(logged_in, new=PASSWORD))
 
 
 def test_change_password_is_throttled(logged_in):

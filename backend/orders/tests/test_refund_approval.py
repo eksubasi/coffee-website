@@ -14,6 +14,7 @@ from orders.models import Order, OrderItem, RefundRequest
 from orders.refund_approval import RefundDecisionError, approve_refund, refund_approved
 from orders.refunds import request_refund
 from payments.models import PaymentToken
+from core.testing import details_of
 
 APPROVE = {"decision": "approve", "received": True}
 
@@ -76,7 +77,7 @@ def test_approve_needs_received_back_confirmation(sales, customer, delivered, pr
     response = sales.patch(url(refund), {"decision": "approve"}, format="json")
 
     assert response.status_code == 400
-    assert "received" in response.data
+    assert "received" in details_of(response)
     assert reload(refund).status == RefundRequest.Status.REQUESTED
     assert reload(products[0]).quantity_in_stock == 10
 

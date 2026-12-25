@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from rest_framework.test import APIClient
+from core.testing import comparable, details_of, message_of
 
 User = get_user_model()
 
@@ -150,7 +151,7 @@ def test_login_error_is_identical_for_unknown_email_and_wrong_password(api, cust
     wrong = login(api, password="wrong-password", ip="10.0.0.3")
 
     assert unknown.status_code == wrong.status_code == 401
-    assert unknown.json() == wrong.json()
+    assert comparable(unknown) == comparable(wrong)
 
 
 @pytest.mark.django_db
@@ -162,7 +163,7 @@ def test_login_error_is_generic_for_inactive_user(api, customer):
     unknown = login(api, email="ghost@brewnook.dev", ip="10.0.0.3")
 
     assert inactive.status_code == 401
-    assert inactive.json() == unknown.json()
+    assert comparable(inactive) == comparable(unknown)
 
 
 @pytest.mark.django_db
@@ -171,8 +172,8 @@ def test_register_duplicate_email_gives_generic_error(api, customer):
 
     assert response.status_code == 400
     body = response.json()
-    assert set(body) == {"detail"}
-    assert "exist" not in body["detail"].lower()
+    assert body["error"]["details"] is None
+    assert "exist" not in body["error"]["message"].lower()
     assert User.objects.count() == 1
 
 
@@ -183,8 +184,8 @@ def test_register_duplicate_email_with_weak_password_reports_password(api, custo
     free = register(api, "free@brewnook.dev", password="short", ip="10.0.0.3")
 
     assert taken.status_code == free.status_code == 400
-    assert taken.json() == free.json()
-    assert "password" in taken.json()
+    assert comparable(taken) == comparable(free)
+    assert "password" in details_of(taken)
 
 
 # --- Password reset request -------------------------------------------------
@@ -303,7 +304,7 @@ def test_password_reset_invalid_uid_or_token_is_rejected(api, customer, uid, tok
     response = confirm_reset(api, uid, token)
 
     assert response.status_code == 400
-    assert "detail" in response.json()
+    assert message_of(response)
     customer.refresh_from_db()
     assert customer.check_password(PASSWORD)
 
@@ -316,7 +317,7 @@ def test_password_reset_enforces_password_rules(api, customer, weak_password):
     response = confirm_reset(api, uid, token, new_password=weak_password)
 
     assert response.status_code == 400
-    assert "new_password" in response.json()
+    assert "new_password" in details_of(response)
     customer.refresh_from_db()
     assert customer.check_password(PASSWORD)
     # The token was not consumed by the failed attempt.

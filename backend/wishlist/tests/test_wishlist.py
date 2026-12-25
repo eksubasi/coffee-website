@@ -10,6 +10,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from catalog.models import Category, Product
 from wishlist.models import WishlistItem
+from core.testing import details_of
 
 
 @pytest.fixture
@@ -142,7 +143,7 @@ def test_add_invalid_product_returns_400(api, products, payload):
     response = api.post(reverse("wishlist"), payload, format="json")
 
     assert response.status_code == 400
-    assert "product_id" in response.json()
+    assert "product_id" in details_of(response)
     assert not WishlistItem.objects.exists()
 
 

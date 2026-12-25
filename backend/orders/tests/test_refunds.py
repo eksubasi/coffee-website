@@ -12,6 +12,7 @@ from rest_framework.test import APIClient
 from accounts.models import User
 from orders.models import Order, OrderItem, RefundRequest
 from orders.refunds import RefundError, refundable_quantity, request_refund
+from core.testing import message_of
 
 
 @pytest.fixture
@@ -100,7 +101,7 @@ def test_31_day_old_order_cannot_be_refunded(customer_client, delivered, product
     )
 
     assert response.status_code == 400
-    assert "30-day" in response.data["detail"]
+    assert "30-day" in message_of(response)
     assert not RefundRequest.objects.exists()
 
 
@@ -123,7 +124,7 @@ def test_cannot_request_more_than_bought(customer_client, delivered, products):
     response = customer_client.post(refund_url(delivered, item), {"quantity": 3}, format="json")
 
     assert response.status_code == 400
-    assert "at most 2" in response.data["detail"]
+    assert "at most 2" in message_of(response)
 
 
 def test_pending_request_blocks_the_same_quantity(customer, delivered, products):

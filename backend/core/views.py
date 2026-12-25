@@ -19,10 +19,13 @@ def database_is_reachable() -> bool:
 def health(request):
     reachable = database_is_reachable()
 
-    return Response(
+    response = Response(
         {
             "status": "ok" if reachable else "unavailable",
             "db": reachable,
         },
         status=200 if reachable else 503,
     )
+    # KAN-102: a status report for uptime checks, not an API error.
+    response.error_envelope = False
+    return response

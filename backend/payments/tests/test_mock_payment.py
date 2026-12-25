@@ -1,3 +1,4 @@
+import json
 import logging
 from datetime import date
 
@@ -8,6 +9,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from payments.models import PaymentToken
+from core.testing import comparable, details_of
 
 PAN = "4242424242424242"
 CVV = "737"
@@ -120,9 +122,10 @@ def test_invalid_input_is_rejected_without_echoing_it(field, value):
     response = pay(client, **{field: value})
 
     assert response.status_code == 400
-    assert field in response.json()
+    assert field in details_of(response)
     if value:
-        assert value not in response.content.decode()
+        # The random request id may contain the same digits, so leave it out.
+        assert value not in json.dumps(comparable(response))
     assert PaymentToken.objects.count() == 0
 
 
@@ -186,7 +189,7 @@ def test_missing_field_is_rejected(missing):
     response = client.post(reverse("payments-mock"), data, format="json")
 
     assert response.status_code == 400
-    assert missing in response.json()
+    assert missing in details_of(response)
 
 
 def test_get_is_not_allowed():

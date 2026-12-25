@@ -68,10 +68,12 @@ EMAIL_BACKEND = env(
 )
 
 # Serve collected static files in production.
+# WhiteNoise goes right after SecurityMiddleware, as its docs require.
+_SECURITY = BASE_MIDDLEWARE.index("django.middleware.security.SecurityMiddleware") + 1
 MIDDLEWARE = [
-    BASE_MIDDLEWARE[0],
+    *BASE_MIDDLEWARE[:_SECURITY],
     "whitenoise.middleware.WhiteNoiseMiddleware",
-    *BASE_MIDDLEWARE[1:],
+    *BASE_MIDDLEWARE[_SECURITY:],
 ]
 
 STATIC_URL = "/static/"
