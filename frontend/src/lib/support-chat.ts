@@ -1,4 +1,11 @@
-import { api } from '@/lib/api'
+import { api, apiAttachmentBlob } from '@/lib/api'
+
+
+export interface ChatAttachment {
+  id: number
+  name: string
+  content_type: string
+}
 
 export interface ChatMessage {
   id: number
@@ -6,6 +13,7 @@ export interface ChatMessage {
   sender_role: string
   text: string
   created_at: string
+  attachment?: ChatAttachment | null
 }
 
 export type ChatEvent =
@@ -97,4 +105,19 @@ export interface SupportContext {
     return api<SupportContext>(
       `/api/support/conversations/${encodeURIComponent(id)}/context`,
     )
+  }
+  export async function uploadSupportAttachment(id: string, file: File, guest: boolean) {
+    const body = new FormData()
+    body.append('conversation_id', id)
+    body.append('file', file)
+
+    return api<{ id: number }>('/api/support/attachments', {
+      method: 'POST',
+      body,
+      headers: guest ? await csrfHeaders() : undefined,
+    })
+  }
+
+  export function downloadSupportAttachment(id: number) {
+    return apiAttachmentBlob(`/api/support/attachments/${id}`)
   }

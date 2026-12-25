@@ -4,7 +4,7 @@ import json
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
-from .models import Conversation, Message
+from .models import Attachment, Conversation, Message
 from .services import can_access, message_data, notify_queue_changed, SUPPORT_QUEUE_GROUP
 from accounts.models import User
 from django.db import transaction
@@ -75,22 +75,35 @@ class SupportConsumer(AsyncJsonWebsocketConsumer):
             await self.send_json({"type": "error", "detail": "Invalid message."})
             return
 
-        text = content.get("text")
-        if not isinstance(text, str) or not 1 <= len(text.strip()) <= 2000:
-            await self.send_json(
-                {"type": "error", "detail": "Text must be 1–2000 characters."}
-            )
+        text = content.get("text", "")
+        attachment_id = content.get("attachment_id")
+
+        if attachment_id is not None and (
+            type(attachment_id) is not int or not 1 <= attachment_id <= 2**63 - 1
+        ):
+            await self.send_json({"type": "error", "detail": "Invalid attachment ID."})
+            return
+
+        if (
+            not isinstance(text, str)
+            or len(text.strip()) > 2000
+            or (not text.strip() and attachment_id is None)
+        ):
+            await self.send_json({
+                "type": "error",
+                "detail": "Send an attachment or a message of 1–2000 characters.",
+            })
             return
 
         if not await self.allowed():
             await self.close(code=4403)
             return
 
-        message = await self.save_message(text.strip())
+        message = await self.save_message(text.strip(), attachment_id)
         if message is None:
             await self.send_json({
                 "type": "error",
-                "detail": "This conversation is closed or not assigned to you.",
+                "detail": "The conversation or attachment is no longer available.",
             })
             return
         await self.channel_layer.group_send(
@@ -139,13 +152,13 @@ class SupportConsumer(AsyncJsonWebsocketConsumer):
         messages = list(
             Message.objects.filter(
                 conversation_id=self.conversation_id
-            ).order_by("-id")[:50]
+            ).select_related("attachment").order_by("-id")[:50]
         )
         return [message_data(message) for message in reversed(messages)]
 
     @database_sync_to_async
     @transaction.atomic
-    def save_message(self, text):
+    def save_message(self, text, attachment_id):
         user = self.scope["user"]
         conversation = (
             Conversation.objects.select_for_update()
@@ -165,6 +178,16 @@ class SupportConsumer(AsyncJsonWebsocketConsumer):
             and conversation.assigned_agent_id != user.pk
         ):
             return None
+        attachment = None
+        if attachment_id is not None:
+            attachment = Attachment.objects.select_for_update().filter(
+                pk=attachment_id,
+                conversation=conversation,
+                uploaded_by_id=user.pk if user.is_authenticated else None,
+                message__isnull=True,
+            ).first()
+            if attachment is None:
+                return None
 
         message = Message.objects.create(
             conversation=conversation,
@@ -172,6 +195,10 @@ class SupportConsumer(AsyncJsonWebsocketConsumer):
             sender_role=user.role if user.is_authenticated else "guest",
             text=text,
         )
+        if attachment is not None:
+            attachment.message = message
+            attachment.save(update_fields=["message"])
+
         notify_queue_changed()
         return message_data(message)
 

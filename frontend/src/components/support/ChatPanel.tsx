@@ -6,6 +6,9 @@ import {
   connectToConversation,
   type ChatEvent,
   type ChatMessage,
+  downloadSupportAttachment,
+  uploadSupportAttachment,
+  type ChatAttachment,
 } from '@/lib/support-chat'
 
 export function ChatPanel({ id, guest }: { id: string; guest: boolean }) {
@@ -15,6 +18,9 @@ export function ChatPanel({ id, guest }: { id: string; guest: boolean }) {
   const [state, setState] = useState<'connecting' | 'connected' | 'closed'>('connecting')
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [file, setFile] = useState<File | null>(null)
+  const [sending, setSending] = useState(false)
+  const fileInput = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -69,15 +75,31 @@ export function ChatPanel({ id, guest }: { id: string; guest: boolean }) {
     }
   }, [id, guest, attempt])
 
-  function send(event: FormEvent<HTMLFormElement>) {
+  async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
     const text = draft.trim()
     const socket = socketRef.current
-    if (!text || socket?.readyState !== WebSocket.OPEN) return
+    if (sending || (!text && !file) || socket?.readyState !== WebSocket.OPEN) return
 
-    socket.send(JSON.stringify({ text }))
-    setDraft('')
     setError('')
+    setSending(true)
+
+    try {
+      const attachment = file ? await uploadSupportAttachment(id, file, guest) : null
+      if (socketRef.current !== socket || socket.readyState !== WebSocket.OPEN) {
+        throw new Error('The chat disconnected. Reconnect and try again.')
+      }
+
+      socket.send(JSON.stringify({ text, attachment_id: attachment?.id }))
+      setDraft('')
+      setFile(null)
+      if (fileInput.current) fileInput.current.value = ''
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not send attachment.')
+    } finally {
+      setSending(false)
+    }
   }
 
   return (
@@ -103,11 +125,12 @@ export function ChatPanel({ id, guest }: { id: string; guest: boolean }) {
           <li key={message.id} className="rounded-md bg-muted p-2 text-sm">
             <strong>{message.sender_role === 'support_agent' ? 'Support' : 'Customer'}</strong>
             <p className="whitespace-pre-wrap break-words">{message.text}</p>
+            {message.attachment && <AttachmentView attachment={message.attachment} />}
           </li>
         ))}
       </ul>
 
-      <form onSubmit={send} className="space-y-2">
+      <form onSubmit={(event) => void send(event)} className="space-y-2">
         <Textarea
           aria-label="Message"
           placeholder="Write a message"
@@ -115,10 +138,93 @@ export function ChatPanel({ id, guest }: { id: string; guest: boolean }) {
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <Button type="submit" disabled={state !== 'connected' || !draft.trim()}>
-          Send
+        <div className="flex min-w-0 items-center gap-2">
+          <input
+            ref={fileInput}
+            type="file"
+            aria-label="Attach a file"
+            accept=".pdf,.png,.jpg,.jpeg,.webp,.mp4,.webm"
+            className="hidden"
+            disabled={sending}
+            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+          />
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="shrink-0"
+            disabled={sending}
+            onClick={() => fileInput.current?.click()}
+          >
+            {file ? 'Change file' : 'Attach file'}
+          </Button>
+
+          {file && (
+            <span className="min-w-0 truncate text-sm text-muted-foreground" title={file.name}>
+              {file.name}
+            </span>
+          )}
+        </div>
+        <Button
+          type="submit"
+          disabled={sending || state !== 'connected' || (!draft.trim() && !file)}
+        >
+          {sending ? 'Sending…' : 'Send'}
         </Button>
       </form>
+    </div>
+  )
+}
+function AttachmentView({ attachment }: { attachment: ChatAttachment }) {
+  const [preview, setPreview] = useState('')
+  const [error, setError] = useState('')
+  const { id, name, content_type: contentType } = attachment
+
+  useEffect(() => {
+    if (!contentType.startsWith('image/')) return
+
+    let cancelled = false
+    let url: string | undefined
+
+    void downloadSupportAttachment(id)
+      .then((blob) => {
+        if (cancelled) return
+        url = URL.createObjectURL(blob)
+        setPreview(url)
+      })
+      .catch(() => {
+        if (!cancelled) setError('Could not load the image preview.')
+      })
+
+    return () => {
+      cancelled = true
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [id, contentType])
+
+  async function download() {
+    setError('')
+    try {
+      const blob = await downloadSupportAttachment(id)
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = name
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch {
+      setError('Could not download the attachment.')
+    }
+  }
+
+  return (
+    <div className="mt-2 space-y-1">
+      {preview && <img src={preview} alt={name} className="max-h-48 max-w-full rounded-md" />}
+      <button type="button" className="break-all underline" onClick={() => void download()}>
+        Download {name}
+      </button>
+      {error && <p role="alert" className="text-destructive">{error}</p>}
     </div>
   )
 }

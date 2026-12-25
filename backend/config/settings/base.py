@@ -15,6 +15,8 @@ import environ
 # backend/
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
+MEDIA_ROOT = BASE_DIR / "private-media"
+
 env = environ.Env()
 environ.Env.read_env(BASE_DIR / ".env")
 

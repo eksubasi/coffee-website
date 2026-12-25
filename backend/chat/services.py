@@ -31,12 +31,21 @@ def can_access(conversation, user, key=""):
 
 
 def message_data(message):
+    attachment = getattr(message, "attachment", None)
     return {
         "id": message.pk,
         "conversation_id": str(message.conversation_id),
         "sender_role": message.sender_role,
         "text": message.text,
         "created_at": message.created_at.isoformat(),
+        "attachment": (
+            {
+                "id": attachment.pk,
+                "name": attachment.original_name,
+                "content_type": attachment.content_type,
+            }
+            if attachment is not None else None
+        ),
     }
 
 SUPPORT_QUEUE_GROUP = "support.queue"

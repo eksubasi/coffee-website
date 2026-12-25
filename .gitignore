@@ -20,3 +20,4 @@ htmlcov/
 frontend/e2e/.auth/
 frontend/test-results/
 frontend/playwright-report/
+/backend/private-media/

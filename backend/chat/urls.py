@@ -2,6 +2,8 @@ from django.urls import path
 
 from .views import (ConversationCreateView,ConversationTicketView,SupportConversationListView,csrf_token,SupportConversationContextView,SupportConversationActionView,SupportQueueTicketView)
 
+from .attachments import SupportAttachmentDownloadView, SupportAttachmentUploadView
+
 urlpatterns = [
     path("support/csrf", csrf_token, name="support-csrf"),
     path(
@@ -33,5 +35,15 @@ urlpatterns = [
         "manage/support/queue/ticket",
         SupportQueueTicketView.as_view(),
         name="support-queue-ticket",
+    ),
+    path(
+        "support/attachments",
+        SupportAttachmentUploadView.as_view(),
+        name="support-attachment-upload",
+    ),
+    path(
+        "support/attachments/<int:pk>",
+        SupportAttachmentDownloadView.as_view(),
+        name="support-attachment-download",
     ),
 ]

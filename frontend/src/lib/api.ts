@@ -127,3 +127,10 @@ export async function apiBlob(path: string): Promise<Blob> {
 
   return response.blob()
 }
+
+export async function apiAttachmentBlob(path: string): Promise<Blob> {
+  const response = await request(path, {
+    headers: { Accept: '*/*' },
+  })
+  return response.blob()
+}
