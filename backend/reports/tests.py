@@ -11,6 +11,7 @@ from audit.models import AuditLog
 from catalog.models import Category, Product
 from orders.models import Order, OrderItem, RefundRequest
 from reports import views
+from core.testing import details_of
 
 pytestmark = pytest.mark.django_db
 
@@ -262,7 +263,7 @@ def test_bad_params_return_400(sales, params, field):
     response = sales.get(URL, params)
 
     assert response.status_code == 400
-    assert field in response.json()
+    assert field in details_of(response)
     assert not AuditLog.objects.exists()
 
 

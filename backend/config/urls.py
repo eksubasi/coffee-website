@@ -5,6 +5,10 @@ from django.urls import include, path
 from django.conf import settings
 from django.views.generic import TemplateView
 
+# KAN-102: /api/ errors outside DRF views use the same JSON error format.
+handler404 = "core.errors.json_404"
+handler500 = "core.errors.json_500"
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include("core.urls")),

@@ -7,17 +7,67 @@
  */
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 
+/** The backend's error body (KAN-102): {"error": {code, message, details, request_id}}. */
+export interface ApiErrorBody {
+  code: string
+  message: string
+  details: Record<string, unknown> | null
+  request_id: string | null
+}
+
+export const NETWORK_ERROR_MESSAGE = 'We couldn’t reach the server. Check your connection and try again.'
+export const SERVER_ERROR_MESSAGE = 'Something went wrong on our side. Please try again in a moment.'
+
 export class ApiError extends Error {
   status: number
-  /** Parsed JSON error body from the backend, if any. */
+  /**
+   * Parsed JSON error body in the older DRF shape ({"detail": "..."} or {"field": ["msg"]}),
+   * so pages that read field errors or extra keys (e.g. checkout "problems") keep working.
+   * New-format bodies are converted by normalizeErrorBody().
+   */
   data?: unknown
+  /** snake_case error code from the backend, e.g. "validation_error" (undefined for old bodies). */
+  code?: string
+  /** Request id to quote when reporting a problem. */
+  requestId?: string
 
-  constructor(message: string, status: number, data?: unknown) {
+  constructor(message: string, status: number, data?: unknown, code?: string, requestId?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.data = data
+    this.code = code
+    this.requestId = requestId
   }
+}
+
+/** The error object of a new-format body, or undefined for anything else. */
+export function errorEnvelope(data: unknown): ApiErrorBody | undefined {
+  if (!data || typeof data !== 'object') return undefined
+  const error = (data as { error?: unknown }).error
+  if (!error || typeof error !== 'object') return undefined
+  const body = error as Partial<ApiErrorBody>
+  if (typeof body.code !== 'string' || typeof body.message !== 'string') return undefined
+  return {
+    code: body.code,
+    message: body.message,
+    details: body.details && typeof body.details === 'object' ? body.details : null,
+    request_id: typeof body.request_id === 'string' ? body.request_id : null,
+  }
+}
+
+/**
+ * Converts a new-format error body into the older DRF shape: the details (field errors,
+ * "problems", ...) become top-level keys and the message becomes "detail". For validation
+ * errors with field details the message is left out, so describeError() still lists every
+ * field. Old-format bodies are returned unchanged.
+ */
+export function normalizeErrorBody(data: unknown): unknown {
+  const envelope = errorEnvelope(data)
+  if (!envelope) return data
+  const legacy: Record<string, unknown> = { ...(envelope.details ?? {}) }
+  if (envelope.code !== 'validation_error' || !envelope.details) legacy.detail = envelope.message
+  return legacy
 }
 
 let accessToken: string | null = null
@@ -27,16 +77,31 @@ export function setAccessToken(token: string | null) {
   accessToken = token
 }
 
-/** Turns a DRF error body ({"detail": "..."} or {"field": ["msg"]}) into one readable string. */
+/**
+ * Turns an error body into one readable string. Accepts the new format
+ * ({"error": {"message", "details"}}) and the older DRF shapes ({"detail": "..."} or
+ * {"field": ["msg"]}).
+ */
 export function describeError(data: unknown, fallback: string): string {
-  if (data && typeof data === 'object') {
-    const body = data as Record<string, unknown>
-    if (typeof body.detail === 'string') return body.detail
-    const parts = Object.entries(body).flatMap(([field, value]) => {
+  const body = normalizeErrorBody(data)
+  if (body && typeof body === 'object') {
+    const fields = body as Record<string, unknown>
+    if (typeof fields.detail === 'string') return fields.detail
+    const parts = Object.entries(fields).flatMap(([field, value]) => {
       const messages = Array.isArray(value) ? value : [value]
       return messages.filter((m): m is string => typeof m === 'string').map((m) => (field === 'non_field_errors' ? m : `${field}: ${m}`))
     })
     if (parts.length > 0) return parts.join(' ')
+  }
+  return fallback
+}
+
+/** A message for the user for any thrown error: friendly text for network and server errors. */
+export function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) {
+    if (error.status === 0) return NETWORK_ERROR_MESSAGE
+    if (error.status >= 500) return SERVER_ERROR_MESSAGE
+    return error.message || fallback
   }
   return fallback
 }
@@ -69,7 +134,7 @@ async function send(path: string, init: RequestInit | undefined, json: unknown):
       body: json !== undefined ? JSON.stringify(json) : init?.body,
     })
   } catch {
-    throw new ApiError('Could not reach the server.', 0)
+    throw new ApiError(NETWORK_ERROR_MESSAGE, 0)
   }
 }
 
@@ -87,11 +152,17 @@ async function request(
   }
 
   if (!response.ok) {
-    const data = await response.json().catch(() => undefined)
+    const raw = await response.json().catch(() => undefined)
+    const envelope = errorEnvelope(raw)
+    // Never show a raw 5xx message (or a proxy's HTML page) to the user.
+    const message =
+      response.status >= 500 ? SERVER_ERROR_MESSAGE : describeError(raw, `Request failed (${response.status})`)
     throw new ApiError(
-      describeError(data, `Request failed (${response.status})`),
+      message,
       response.status,
-      data,
+      normalizeErrorBody(raw),
+      envelope?.code,
+      envelope?.request_id ?? response.headers.get('X-Request-ID') ?? undefined,
     )
   }
 

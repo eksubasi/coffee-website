@@ -13,6 +13,7 @@ from catalog.models import Category, Product
 from orders.checkout import CheckoutError, checkout
 from orders.models import Delivery, Order
 from payments.models import PaymentToken
+from core.testing import details_of
 
 
 def make_token(user):
@@ -104,7 +105,7 @@ def test_not_enough_stock_fails_whole_order(api, customer, products, token):
     response = post_checkout(api, token)
 
     assert response.status_code == 409
-    assert response.data["problems"][0]["product"] == products[1].id
+    assert details_of(response)["problems"][0]["product"] == products[1].id
     assert not Order.objects.exists()
     products[0].refresh_from_db()
     assert products[0].quantity_in_stock == 10  # first item not decremented either

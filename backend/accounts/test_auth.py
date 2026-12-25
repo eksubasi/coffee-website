@@ -3,6 +3,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework.test import APIClient
+from core.testing import details_of, message_of
 
 User = get_user_model()
 
@@ -62,7 +63,7 @@ def test_register_rejects_duplicate_email_case_insensitively(api, customer):
     assert response.status_code == 400
     # Generic message: the response must not reveal that the email is taken.
     assert "email" not in response.json()
-    assert "exists" not in response.json()["detail"]
+    assert "exists" not in message_of(response)
     assert User.objects.count() == 1
 
 
@@ -76,7 +77,7 @@ def test_register_rejects_weak_password(api, weak_password):
     )
 
     assert response.status_code == 400
-    assert "password" in response.json()
+    assert "password" in details_of(response)
     assert not User.objects.filter(email="weak@brewnook.dev").exists()
 
 

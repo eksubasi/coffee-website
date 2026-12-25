@@ -13,6 +13,7 @@ from accounts.models import User
 from catalog.models import Category, Product
 from catalog.serializers import ManageProductSerializer
 from orders.models import Order, OrderItem
+from core.testing import details_of, message_of
 
 PRODUCTS = "/api/manage/products"
 CATEGORIES = "/api/manage/categories"
@@ -146,7 +147,7 @@ def test_add_rejects_invalid_data(pm, beans, changes, bad_field):
     response = pm.post(PRODUCTS, new_product_body(beans, **changes), format="json")
 
     assert response.status_code == 400
-    assert bad_field in response.json()
+    assert bad_field in details_of(response)
     assert not Product.objects.exists()
 
 
@@ -154,7 +155,7 @@ def test_add_rejects_duplicate_model_code(pm, beans, kenya):
     response = pm.post(PRODUCTS, new_product_body(beans, model="KEN-AA"), format="json")
 
     assert response.status_code == 400
-    assert "model" in response.json()
+    assert "model" in details_of(response)
 
 
 def test_edit_changes_fields_but_not_price_or_stock(pm, kenya, grinders):
@@ -181,7 +182,7 @@ def test_edit_keeps_partial_update_rules(pm, kenya):
     )
 
     assert response.status_code == 400
-    assert "warranty_months" in response.json()
+    assert "warranty_months" in details_of(response)
 
 
 def test_edit_does_not_undo_a_stock_change_made_meanwhile(kenya):
@@ -215,7 +216,7 @@ def test_delete_ordered_product_is_refused(pm, kenya):
     response = pm.delete(f"{PRODUCTS}/{kenya.id}")
 
     assert response.status_code == 409
-    assert "stock to 0" in response.json()["detail"]
+    assert "stock to 0" in message_of(response)
     assert Product.objects.filter(pk=kenya.pk).exists()
 
 
@@ -249,7 +250,7 @@ def test_stock_cannot_go_below_zero(pm, kenya):
     response = stock(pm, kenya, {"change": -11})
 
     assert response.status_code == 400
-    assert "Only 10 in stock" in response.json()["change"][0]
+    assert "Only 10 in stock" in details_of(response)["change"][0]
     kenya.refresh_from_db()
     assert kenya.quantity_in_stock == 10
 
@@ -334,7 +335,7 @@ def test_category_names_are_unique_ignoring_case(pm, beans):
     response = pm.post(CATEGORIES, {"name": "coffee beans"}, format="json")
 
     assert response.status_code == 400
-    assert "name" in response.json()
+    assert "name" in details_of(response)
 
 
 def test_rename_category(pm, beans):
@@ -360,7 +361,7 @@ def test_delete_category_with_products_is_refused(pm, kenya, beans):
     response = pm.delete(f"{CATEGORIES}/{beans.id}")
 
     assert response.status_code == 409
-    assert "1 product" in response.json()["detail"]
+    assert "1 product" in message_of(response)
     assert Category.objects.filter(pk=beans.pk).exists()
     assert Product.objects.filter(pk=kenya.pk).exists()
 

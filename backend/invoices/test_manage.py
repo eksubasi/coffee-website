@@ -13,6 +13,7 @@ from audit.models import AuditLog
 from invoices import manage_views
 from invoices.models import Invoice
 from orders.models import Order
+from core.testing import details_of, message_of
 
 pytestmark = pytest.mark.django_db
 
@@ -131,7 +132,7 @@ def test_bad_or_missing_dates_return_400(url, params, field):
     response = client_as(ROLES.SALES_MANAGER).get(url, params)
 
     assert response.status_code == 400
-    assert field in response.json()
+    assert field in details_of(response)
 
 
 # --- permissions ----------------------------------------------------------------
@@ -176,7 +177,7 @@ def test_export_of_empty_range_returns_400_without_audit_entry(november):
     response = client_as(ROLES.SALES_MANAGER).get(EXPORT, {"from": "2026-11-02", "to": "2026-11-03"})
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "No invoices in this range."
+    assert message_of(response) == "No invoices in this range."
     assert not AuditLog.objects.exists()
 
 
@@ -199,7 +200,7 @@ def test_export_cap_is_500(customer):
     response = manager.get(EXPORT, NOVEMBER)
 
     assert response.status_code == 400
-    assert "at most 500" in response.json()["detail"]
+    assert "at most 500" in message_of(response)
     assert not AuditLog.objects.filter(action="invoice.export").exists()
 
 

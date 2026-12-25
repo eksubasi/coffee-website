@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 
 import { ProtectedRoute, RoleRoute } from '@/components/auth/ProtectedRoute'
 import { StaffRoute } from '@/components/auth/StaffRoute'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Layout } from '@/components/layout/Layout'
 import { ManageLayout } from '@/components/manage/ManageLayout'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -122,10 +123,12 @@ const router = createBrowserRouter([
 
 export default function App() {
   return (
-    <TooltipProvider delayDuration={150}>
-      <AuthProvider>
-        <RouterProvider router={router} />
-      </AuthProvider>
-    </TooltipProvider>
+    <ErrorBoundary>
+      <TooltipProvider delayDuration={150}>
+        <AuthProvider>
+          <RouterProvider router={router} />
+        </AuthProvider>
+      </TooltipProvider>
+    </ErrorBoundary>
   )
 }

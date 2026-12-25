@@ -19,6 +19,7 @@ from payments.models import PaymentToken
 from types import SimpleNamespace
 
 from wishlist.models import WishlistItem
+from core.testing import details_of
 
 DISCOUNTS = "/api/manage/discounts"
 PRICING = "/api/manage/pricing"
@@ -177,7 +178,7 @@ def test_discount_rate_must_be_between_0_and_1(sales, kenya, rate):
         DISCOUNTS, {"product_ids": [kenya.pk], "rate": rate, "ends_at": in_days(7)}, format="json"
     )
     assert response.status_code == 400
-    assert "rate" in response.data
+    assert "rate" in details_of(response)
 
 
 def test_discount_must_end_after_it_starts(sales, kenya):
@@ -187,7 +188,7 @@ def test_discount_must_end_after_it_starts(sales, kenya):
         format="json",
     )
     assert response.status_code == 400
-    assert "ends_at" in response.data
+    assert "ends_at" in details_of(response)
 
 
 def test_discount_needs_at_least_one_existing_product(sales, kenya):
