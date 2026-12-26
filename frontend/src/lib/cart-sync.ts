@@ -57,7 +57,14 @@ export async function loadServerCart(): Promise<void> {
   applyServerCart(await api<ApiCart>('/api/cart'))
 }
 
-/** Sends the current cart to the server (replaces it). */
+/**
+ * Sends the current cart to the server (replaces it), then shows the server's version of it.
+ *
+ * The customer may change the cart while the request is on its way. The answer is then out of date:
+ * showing it would undo that change (KAN-133). We skip it; the newer change is saved by its own request.
+ */
 export async function pushCartToServer(items: CartItem[]): Promise<void> {
-  applyServerCart(await api<ApiCart>('/api/cart', { method: 'PUT', json: toBody(items) }))
+  const saved = await api<ApiCart>('/api/cart', { method: 'PUT', json: toBody(items) })
+  if (useCart.getState().items !== items) return
+  applyServerCart(saved)
 }
