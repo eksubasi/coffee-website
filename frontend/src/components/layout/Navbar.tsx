@@ -93,7 +93,7 @@ export function Navbar() {
               <NavLink
                 to="/profile"
                 className="flex items-center gap-1.5 rounded-md px-2 py-2 text-muted-foreground hover:bg-muted"
-                aria-label="Your profile"
+                aria-label={`Your profile: ${user.fullName || user.email}`}
               >
                 <UserRound className="size-4" aria-hidden="true" />
                 <span className="hidden max-w-40 truncate md:inline" data-testid="user-name">

@@ -6,12 +6,13 @@ import { ErrorState } from '@/components/ErrorState'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/manage-orders'
 import { decideRefund, listRefunds, type ManagedRefund, type RefundStatus } from '@/lib/manage-sales'
 import { toast } from '@/lib/toast'
 import { useAsync } from '@/lib/use-async'
-import { cn, formatPrice } from '@/lib/utils'
+import { formatPrice } from '@/lib/utils'
 
 const TABS: { value: RefundStatus; label: string }[] = [
   { value: 'requested', label: 'Waiting' },
@@ -37,42 +38,44 @@ export function RefundsPanel() {
   const visible = (refunds.data ?? []).filter((r) => (decided[r.id] ?? r.status) === tab)
 
   return (
-    <div className="space-y-4">
-      <div role="tablist" aria-label="Refund status" className="inline-flex rounded-lg border bg-card p-1">
+    <Tabs
+      value={tab}
+      onValueChange={(value) => {
+        setTab(value as RefundStatus)
+        setDecided({})
+      }}
+      className="space-y-4"
+    >
+      <TabsList aria-label="Refund status" className="rounded-lg border bg-card p-1">
         {TABS.map((t) => (
-          <button
+          <TabsTrigger
             key={t.value}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.value}
-            onClick={() => {
-              setTab(t.value)
-              setDecided({})
-            }}
-            className={cn(
-              'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-              tab === t.value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
+            value={t.value}
+            className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
           >
             {t.label}
-          </button>
+          </TabsTrigger>
         ))}
-      </div>
+      </TabsList>
 
-      {refunds.error ? (
-        <ErrorState message="We couldn't load the refund requests." onRetry={refunds.reload} />
-      ) : refunds.loading ? (
-        <Skeleton className="h-40 w-full" />
-      ) : visible.length === 0 ? (
-        <EmptyState icon={Undo2} title={tab === 'requested' ? 'No requests waiting' : `No ${tab} refunds`} />
-      ) : (
-        <ul className="space-y-3" role="tabpanel">
-          {visible.map((r) => (
-            <RefundCard key={r.id} refund={r} onDecided={(status) => setDecided((d) => ({ ...d, [r.id]: status }))} />
-          ))}
-        </ul>
-      )}
-    </div>
+      {TABS.map((t) => (
+        <TabsContent key={t.value} value={t.value}>
+          {refunds.error ? (
+            <ErrorState message="We couldn't load the refund requests." onRetry={refunds.reload} />
+          ) : refunds.loading ? (
+            <Skeleton className="h-40 w-full" />
+          ) : visible.length === 0 ? (
+            <EmptyState icon={Undo2} title={tab === 'requested' ? 'No requests waiting' : `No ${tab} refunds`} />
+          ) : (
+            <ul className="space-y-3">
+              {visible.map((r) => (
+                <RefundCard key={r.id} refund={r} onDecided={(status) => setDecided((d) => ({ ...d, [r.id]: status }))} />
+              ))}
+            </ul>
+          )}
+        </TabsContent>
+      ))}
+    </Tabs>
   )
 }
 
@@ -89,7 +92,7 @@ function RefundCard({ refund: r, onDecided }: { refund: ManagedRefund; onDecided
       toast.success(
         decision === 'approve'
           ? `Refunded ${formatPrice(saved.refundAmount)} to the customer's card. Stock restored.`
-          : 'Request rejected. The customer has been told.',
+          : 'Request rejected. The customer sees this on their order page.',
       )
     } catch (e) {
       toast.error(e instanceof ApiError && e.status !== 0 ? e.message : 'Could not save the decision.')
@@ -124,7 +127,7 @@ function RefundCard({ refund: r, onDecided }: { refund: ManagedRefund; onDecided
       {r.status === 'requested' ? (
         <div className="mt-4 space-y-3 border-t pt-4">
           <label className="block space-y-1.5 text-sm">
-            <span className="font-medium">Note for the customer (optional)</span>
+            <span className="font-medium">Note (optional)</span>
             <textarea
               rows={2}
               value={note}

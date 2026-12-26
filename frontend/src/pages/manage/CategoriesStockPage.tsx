@@ -100,12 +100,16 @@ function CategoriesSection({
           {c.productCount > 0 ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                {/* A disabled button gets no hover events, so the tooltip sits on a wrapper. */}
-                <span tabIndex={0} className="inline-flex rounded-md" aria-label={`${c.name} can't be deleted while it has products`}>
-                  <Button variant="ghost" size="icon" disabled aria-hidden="true" tabIndex={-1}>
-                    <Trash2 />
-                  </Button>
-                </span>
+                {/* aria-disabled, not disabled: it keeps hover and focus, so everyone can read why it is off. */}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-disabled="true"
+                  className="cursor-not-allowed opacity-50 hover:bg-transparent hover:text-current"
+                  aria-label={`${c.name} can't be deleted while it has products`}
+                >
+                  <Trash2 aria-hidden="true" />
+                </Button>
               </TooltipTrigger>
               <TooltipContent>Move or delete its {c.productCount} product(s) first</TooltipContent>
             </Tooltip>
