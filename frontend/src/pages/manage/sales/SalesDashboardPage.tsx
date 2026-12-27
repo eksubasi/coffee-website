@@ -1,7 +1,7 @@
 import { BarChart3, FileText, Percent, Tag } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 
-import { cn } from '@/lib/utils'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 import { DiscountsPanel } from './DiscountsPanel'
 import { InvoicesPanel } from './InvoicesPanel'
@@ -25,7 +25,6 @@ type TabValue = (typeof TABS)[number]['value']
 export function SalesDashboardPage({ defaultTab = 'prices' }: { defaultTab?: TabValue }) {
   const [params, setParams] = useSearchParams()
   const tab = TABS.find((t) => t.value === params.get('tab')) ?? TABS.find((t) => t.value === defaultTab) ?? TABS[0]
-  const Panel = tab.panel
 
   return (
     <div className="space-y-6">
@@ -34,34 +33,27 @@ export function SalesDashboardPage({ defaultTab = 'prices' }: { defaultTab?: Tab
         <p className="type-caption">Prices, discounts, invoices and revenue in one place.</p>
       </div>
 
-      <div role="tablist" aria-label="Sales sections" className="flex gap-1 overflow-x-auto border-b">
-        {TABS.map((t) => {
-          const selected = t.value === tab.value
-          return (
-            <button
+      <Tabs value={tab.value} onValueChange={(value) => setParams({ tab: value }, { replace: true })} className="space-y-6">
+        <TabsList aria-label="Sales sections" className="flex gap-1 overflow-x-auto border-b">
+          {TABS.map((t) => (
+            <TabsTrigger
               key={t.value}
-              type="button"
-              role="tab"
-              id={`sales-tab-${t.value}`}
-              aria-selected={selected}
-              aria-controls="sales-panel"
-              onClick={() => setParams({ tab: t.value }, { replace: true })}
-              className={cn(
-                '-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors',
-                selected ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
-              )}
+              value={t.value}
+              className="-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-4 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground data-[state=active]:border-primary data-[state=active]:text-primary"
             >
               <t.icon className="size-4" aria-hidden="true" />
               {t.label}
-            </button>
-          )
-        })}
-      </div>
+            </TabsTrigger>
+          ))}
+        </TabsList>
 
-      <div role="tabpanel" id="sales-panel" aria-labelledby={`sales-tab-${tab.value}`}>
-        {/* key: each tab starts fresh, so its data is reloaded when you come back to it */}
-        <Panel key={tab.value} />
-      </div>
+        {/* Only the open tab is mounted, so its data is reloaded when you come back to it. */}
+        {TABS.map((t) => (
+          <TabsContent key={t.value} value={t.value}>
+            <t.panel />
+          </TabsContent>
+        ))}
+      </Tabs>
     </div>
   )
 }
