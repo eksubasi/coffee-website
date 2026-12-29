@@ -51,7 +51,7 @@ src/
 
 ## End-to-end tests (KAN-115)
 
-Playwright drives the real frontend against a real backend with the demo data (`seed_catalog`, `seed_users`).
+Playwright drives the real frontend against a real backend with the demo data (`python manage.py demo_reset`; the backend needs PostgreSQL because of the product search).
 
 ```
 cd frontend
@@ -61,6 +61,6 @@ npm run e2e                          # backend on :8000 and frontend on :5173 mu
 
 - `E2E_BASE_URL` / `E2E_API_URL` point the tests at another frontend / backend (for example staging).
 - `E2E_CHROME` uses an installed Chrome instead of Playwright's own browser.
-- Specs: `e2e/customer.spec.ts` (browse, cart, card payment, invoice, order history, cancel, delivered order and review form), `e2e/manager.spec.ts` (role access for product and sales managers) and `e2e/refunds-discounts.spec.ts` (sales manager discount shows in the shop; refund request, approval and result).
+- Specs: `e2e/customer.spec.ts` (browse, cart, card payment, invoice, order history, cancel, delivered order and review form), `e2e/manager.spec.ts` (role access for product and sales managers), `e2e/refunds-discounts.spec.ts` (sales manager discount shows in the shop; refund request, approval and result), `e2e/sales-dashboard.spec.ts` (campaign form, refund queue) and `e2e/customer-account.spec.ts` (profile address at checkout).
 - The tests log in once per role in `e2e/global-setup.ts` because login is throttled to 5 per minute. Wait a minute before running them again, or they will get a 429.
 - They create orders and use stock, so run them against demo data and not against real data. `python manage.py demo_reset` gives a fresh start.
