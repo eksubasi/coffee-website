@@ -15,7 +15,8 @@ export const test = base.extend<{ as: (role: Role) => Promise<Page> }, { session
     async ({}, provide) => {
       const sessions = new Map<Role, BrowserContext>()
       await provide(sessions)
-      for (const context of sessions.values()) await context.close()
+      // Playwright may already have closed them when a test failed.
+      for (const context of sessions.values()) await context.close().catch(() => {})
     },
     { scope: 'worker' },
   ],
@@ -35,6 +36,11 @@ export const test = base.extend<{ as: (role: Role) => Promise<Page> }, { session
     // new refresh cookie and log that role out for the rest of the run.
     for (const page of pages) {
       await page.waitForLoadState('networkidle').catch(() => {})
+    }
+    // After a failed test Playwright starts a new worker. Save the newest cookies for it, so that one
+    // failure does not log every role out and fail the rest of the run too.
+    for (const [role, context] of sessions) await context.storageState({ path: authFile(role) }).catch(() => {})
+    for (const page of pages) {
       await page.close()
     }
   },
